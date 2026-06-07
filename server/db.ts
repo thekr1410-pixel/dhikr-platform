@@ -133,6 +133,15 @@ export async function updateMeeting(id: number, data: Partial<InsertMeeting>) {
   return db.update(meetings).set(data).where(eq(meetings.id, id));
 }
 
+export async function deleteMeeting(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  // Delete related records first
+  await db.delete(attendance).where(eq(attendance.meetingId, id));
+  await db.delete(agendaItems).where(eq(agendaItems.meetingId, id));
+  return db.delete(meetings).where(eq(meetings.id, id));
+}
+
 // ===== ATTENDANCE =====
 export async function getAttendanceByMeeting(meetingId: number) {
   const db = await getDb();
@@ -207,6 +216,14 @@ export async function updateRecommendation(id: number, data: Partial<InsertRecom
   const db = await getDb();
   if (!db) throw new Error("DB not available");
   return db.update(recommendations).set(data).where(eq(recommendations.id, id));
+}
+
+export async function deleteRecommendation(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  // Delete evidences first
+  await db.delete(evidences).where(eq(evidences.recommendationId, id));
+  return db.delete(recommendations).where(eq(recommendations.id, id));
 }
 
 export async function findSimilarRecommendations(title: string, excludeId?: number) {

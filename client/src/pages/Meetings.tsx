@@ -1,13 +1,14 @@
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { BookOpen, Calendar, Clock, Plus, User } from "lucide-react";
-import { Link } from "wouter";
+import { BookOpen, Calendar, Clock, Plus, Trash2, User } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
 import DhikrLayout from "@/components/DhikrLayout";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { toast } from "sonner";
 
 const statusColors: Record<string, string> = {
   "مجدول": "bg-blue-100 text-blue-700",
@@ -18,7 +19,21 @@ const statusColors: Record<string, string> = {
 
 export default function Meetings() {
   const { isAuthenticated } = useAuth();
+  const [, navigate] = useLocation();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const utils = trpc.useUtils();
+
   const { data: meetings, isLoading } = trpc.meetings.list.useQuery({ limit: 100 });
+
+  const deleteMeeting = trpc.meetings.delete.useMutation({
+    onSuccess: () => {
+      utils.meetings.list.invalidate();
+      utils.dashboard.stats.invalidate();
+      toast.success("تم حذف الاجتماع");
+      setConfirmDeleteId(null);
+    },
+    onError: () => toast.error("فشل حذف الاجتماع"),
+  });
 
   return (
     <DhikrLayout>
@@ -52,78 +67,115 @@ export default function Meetings() {
         ) : meetings && meetings.length > 0 ? (
           <div className="space-y-3 animate-stagger">
             {meetings.map((meeting) => (
-              <Link key={meeting.id} href={`/meetings/${meeting.id}`}>
-                <a className="block">
-                  <Card className="glass border-border/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer">
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                            <BookOpen size={18} className="text-primary" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-foreground truncate">{meeting.title}</h3>
-                            <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+              <Card
+                key={meeting.id}
+                className="glass border-border/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    {/* Clickable area */}
+                    <Link href={`/meetings/${meeting.id}`}>
+                      <a className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                          <BookOpen size={18} className="text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-foreground truncate">{meeting.title}</h3>
+                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Calendar size={12} />
+                              {new Date(meeting.date).toLocaleDateString("ar-SA", {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              })}
+                            </span>
+                            {meeting.startTime && (
                               <span className="flex items-center gap-1">
-                                <Calendar size={12} />
-                                {new Date(meeting.date).toLocaleDateString("ar-SA", {
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "numeric",
-                                })}
+                                <Clock size={12} />
+                                {meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}
                               </span>
-                              {meeting.startTime && (
-                                <span className="flex items-center gap-1">
-                                  <Clock size={12} />
-                                  {meeting.startTime}
-                                  {meeting.endTime && ` - ${meeting.endTime}`}
-                                </span>
-                              )}
-                              {meeting.secretary && (
-                                <span className="flex items-center gap-1">
-                                  <User size={12} />
-                                  {meeting.secretary}
-                                </span>
-                              )}
-                            </div>
+                            )}
+                            {meeting.secretary && (
+                              <span className="flex items-center gap-1">
+                                <User size={12} />
+                                {meeting.secretary}
+                              </span>
+                            )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-secondary text-secondary-foreground">
-                            {meeting.type}
-                          </span>
-                          <span
-                            className={cn(
-                              "text-xs px-2 py-0.5 rounded-full font-medium",
-                              statusColors[meeting.status] ?? "bg-gray-100 text-gray-600"
-                            )}
-                          >
-                            {meeting.status}
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </a>
-              </Link>
+                      </a>
+                    </Link>
+
+                    {/* Status + Delete */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-secondary text-secondary-foreground">
+                        {meeting.type}
+                      </span>
+                      <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", statusColors[meeting.status] ?? "bg-gray-100 text-gray-600")}>
+                        {meeting.status}
+                      </span>
+                      {isAuthenticated && (
+                        <button
+                          onClick={() => setConfirmDeleteId(meeting.id)}
+                          className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                          title="حذف الاجتماع"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
         ) : (
           <div className="text-center py-16 text-muted-foreground glass rounded-2xl">
             <BookOpen size={48} className="mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">لا توجد اجتماعات بعد</p>
-            <p className="text-sm mt-1">ابدأ بإنشاء أول اجتماع للجمعية</p>
             {isAuthenticated && (
               <Link href="/meetings/new">
-                <Button className="mt-4 gap-2">
-                  <Plus size={16} />
-                  إنشاء اجتماع جديد
-                </Button>
+                <Button className="mt-4 gap-2"><Plus size={16} />إنشاء اجتماع جديد</Button>
               </Link>
             )}
           </div>
         )}
       </div>
+
+      {/* Confirm Delete Dialog */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm glass shadow-2xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
+                  <Trash2 size={18} className="text-destructive" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base">حذف الاجتماع</h3>
+                  <p className="text-sm text-muted-foreground">هذا الإجراء لا يمكن التراجع عنه</p>
+                </div>
+              </div>
+              <p className="text-sm text-foreground">
+                سيتم حذف الاجتماع وجميع بيانات الحضور وجدول الأعمال المرتبطة به. التوصيات لن تُحذف.
+              </p>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setConfirmDeleteId(null)}>إلغاء</Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteMeeting.mutate({ id: confirmDeleteId })}
+                  disabled={deleteMeeting.isPending}
+                  className="gap-1.5"
+                >
+                  <Trash2 size={14} />
+                  {deleteMeeting.isPending ? "جاري الحذف..." : "حذف"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </DhikrLayout>
   );
 }

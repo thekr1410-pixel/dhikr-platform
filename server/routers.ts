@@ -14,7 +14,9 @@ import {
   deleteAgendaItem,
   deleteEvidence,
   deleteIdea,
+  deleteMeeting,
   deleteMember,
+  deleteRecommendation,
   findSimilarRecommendations,
   getAgendaByMeeting,
   getAttendanceByMeeting,
@@ -159,6 +161,11 @@ export const appRouter = router({
           ...(date ? { date: new Date(date) } : {}),
         });
       }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        return deleteMeeting(input.id);
+      }),
     saveAttendance: protectedProcedure
       .input(
         z.object({
@@ -299,6 +306,11 @@ export const appRouter = router({
       .query(async ({ input }) => {
         if (input.title.length < 3) return [];
         return findSimilarRecommendations(input.title, input.excludeId);
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        return deleteRecommendation(input.id);
       }),
   }),
 

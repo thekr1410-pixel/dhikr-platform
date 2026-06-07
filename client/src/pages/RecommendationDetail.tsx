@@ -31,6 +31,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
@@ -79,6 +80,8 @@ export default function RecommendationDetail() {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [, navigate] = useLocation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { data, isLoading } = trpc.recommendations.byId.useQuery({ id: recId });
 
@@ -104,6 +107,16 @@ export default function RecommendationDetail() {
       toast.success("تمت إضافة الشاهد");
       resetEvidenceForm();
     },
+  });
+
+  const deleteRec = trpc.recommendations.delete.useMutation({
+    onSuccess: () => {
+      utils.recommendations.list.invalidate();
+      utils.dashboard.stats.invalidate();
+      toast.success("تم حذف التوصية");
+      navigate("/recommendations");
+    },
+    onError: () => toast.error("فشل حذف التوصية"),
   });
 
   const uploadFile = trpc.evidences.uploadFile.useMutation({
@@ -280,9 +293,20 @@ export default function RecommendationDetail() {
           <div className="flex-1">
             <div className="flex items-start justify-between gap-3">
               <h1 className="text-xl font-bold">{rec.title}</h1>
-              <span className={statusBadgeMap[rec.status] ?? "status-badge status-pending"}>
-                {rec.status}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={statusBadgeMap[rec.status] ?? "status-badge status-pending"}>
+                  {rec.status}
+                </span>
+                {isAuthenticated && (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                    title="حذف التوصية"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
               {rec.assignee && (
@@ -618,6 +642,40 @@ export default function RecommendationDetail() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Confirm Delete Dialog */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm glass shadow-2xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
+                  <Trash2 size={18} className="text-destructive" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base">حذف التوصية</h3>
+                  <p className="text-sm text-muted-foreground">هذا الإجراء لا يمكن التراجع عنه</p>
+                </div>
+              </div>
+              <p className="text-sm text-foreground">
+                سيتم حذف التوصية <strong>"{rec.title}"</strong> وجميع شواهدها نهائياً.
+              </p>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setConfirmDelete(false)}>إلغاء</Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteRec.mutate({ id: recId })}
+                  disabled={deleteRec.isPending}
+                  className="gap-1.5"
+                >
+                  <Trash2 size={14} />
+                  {deleteRec.isPending ? "جاري الحذف..." : "حذف"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </DhikrLayout>
   );
 }
