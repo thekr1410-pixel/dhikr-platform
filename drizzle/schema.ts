@@ -1,17 +1,15 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  boolean,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +23,131 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ===== MEMBERS TABLE =====
+export const members = mysqlTable("members", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  role: varchar("role", { length: 100 }),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 320 }),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Member = typeof members.$inferSelect;
+export type InsertMember = typeof members.$inferInsert;
+
+// ===== MEETINGS TABLE =====
+export const meetings = mysqlTable("meetings", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 300 }).notNull(),
+  type: mysqlEnum("type", ["عادي", "طارئ", "دوري", "استثنائي"]).default("عادي").notNull(),
+  date: timestamp("date").notNull(),
+  startTime: varchar("startTime", { length: 10 }),
+  endTime: varchar("endTime", { length: 10 }),
+  secretary: varchar("secretary", { length: 200 }),
+  summary: text("summary"),
+  status: mysqlEnum("status", ["مجدول", "جارٍ", "منتهٍ", "ملغى"]).default("مجدول").notNull(),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Meeting = typeof meetings.$inferSelect;
+export type InsertMeeting = typeof meetings.$inferInsert;
+
+// ===== ATTENDANCE TABLE =====
+export const attendance = mysqlTable("attendance", {
+  id: int("id").autoincrement().primaryKey(),
+  meetingId: int("meetingId").notNull(),
+  memberName: varchar("memberName", { length: 200 }).notNull(),
+  status: mysqlEnum("status", ["حاضر", "معتذر", "غائب"]).default("حاضر").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Attendance = typeof attendance.$inferSelect;
+export type InsertAttendance = typeof attendance.$inferInsert;
+
+// ===== AGENDA ITEMS TABLE =====
+export const agendaItems = mysqlTable("agenda_items", {
+  id: int("id").autoincrement().primaryKey(),
+  meetingId: int("meetingId").notNull(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  order: int("order").default(1).notNull(),
+  status: mysqlEnum("status", ["معلق", "مناقش", "مؤجل", "منتهٍ"]).default("معلق").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AgendaItem = typeof agendaItems.$inferSelect;
+export type InsertAgendaItem = typeof agendaItems.$inferInsert;
+
+// ===== RECOMMENDATIONS TABLE =====
+export const recommendations = mysqlTable("recommendations", {
+  id: int("id").autoincrement().primaryKey(),
+  meetingId: int("meetingId"),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  assignee: varchar("assignee", { length: 200 }),
+  dueDate: timestamp("dueDate"),
+  status: mysqlEnum("status", [
+    "لم يبدأ",
+    "جاري التنفيذ",
+    "منجزة",
+    "متأخرة",
+    "في الانتظار",
+    "ملغاة",
+  ]).default("لم يبدأ").notNull(),
+  waitingReason: mysqlEnum("waitingReason", [
+    "بانتظار اعتماد",
+    "بانتظار ميزانية",
+    "بانتظار اعتماد مجلس الإدارة",
+    "بانتظار جهة خارجية",
+    "سبب آخر",
+  ]),
+  waitingReasonOther: text("waitingReasonOther"),
+  // Journey stage: 1=فكرة 2=توصية 3=تكليف 4=تنفيذ 5=شاهد 6=إنجاز
+  journeyStage: int("journeyStage").default(2).notNull(),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Recommendation = typeof recommendations.$inferSelect;
+export type InsertRecommendation = typeof recommendations.$inferInsert;
+
+// ===== EVIDENCES TABLE =====
+export const evidences = mysqlTable("evidences", {
+  id: int("id").autoincrement().primaryKey(),
+  recommendationId: int("recommendationId").notNull(),
+  type: mysqlEnum("type", ["صورة", "PDF", "Word", "رابط", "أخرى"]).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  url: text("url").notNull(),
+  fileKey: varchar("fileKey", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Evidence = typeof evidences.$inferSelect;
+export type InsertEvidence = typeof evidences.$inferInsert;
+
+// ===== IDEAS (BANK) TABLE =====
+export const ideas = mysqlTable("ideas", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 300 }).notNull(),
+  description: text("description"),
+  status: mysqlEnum("status", [
+    "جديدة",
+    "تحت الدراسة",
+    "معتمدة",
+    "مؤجلة",
+    "مرفوضة",
+  ]).default("جديدة").notNull(),
+  convertedToRecommendationId: int("convertedToRecommendationId"),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Idea = typeof ideas.$inferSelect;
+export type InsertIdea = typeof ideas.$inferInsert;

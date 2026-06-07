@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { appRouter } from "./routers";
+import { COOKIE_NAME } from "../shared/const";
+import type { TrpcContext } from "./_core/context";
+
+type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
+
+function createAuthContext(): { ctx: TrpcContext } {
+  const user: AuthenticatedUser = {
+    id: 1,
+    openId: "test-user-dhikr",
+    email: "test@dhikr.org",
+    name: "مستخدم تجريبي",
+    loginMethod: "manus",
+    role: "admin",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lastSignedIn: new Date(),
+  };
+
+  const ctx: TrpcContext = {
+    user,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
+function createPublicContext(): { ctx: TrpcContext } {
+  const ctx: TrpcContext = {
+    user: null,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: () => {},
+    } as TrpcContext["res"],
+  };
+
+  return { ctx };
+}
+
+describe("auth.logout", () => {
+  it("clears session cookie and returns success", async () => {
+    const clearedCookies: Array<{ name: string; options: Record<string, unknown> }> = [];
+    const { ctx } = createAuthContext();
+    ctx.res.clearCookie = (name: string, options: Record<string, unknown>) => {
+      clearedCookies.push({ name, options });
+    };
+
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.auth.logout();
+
+    expect(result).toEqual({ success: true });
+    expect(clearedCookies).toHaveLength(1);
+    expect(clearedCookies[0]?.name).toBe(COOKIE_NAME);
+  });
+});
+
+describe("auth.me", () => {
+  it("returns user when authenticated", async () => {
+    const { ctx } = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+    const user = await caller.auth.me();
+    expect(user).toBeTruthy();
+    expect(user?.name).toBe("مستخدم تجريبي");
+  });
+
+  it("returns null when not authenticated", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const user = await caller.auth.me();
+    expect(user).toBeNull();
+  });
+});
+
+describe("dashboard.stats", () => {
+  it("returns stats object with required fields", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const stats = await caller.dashboard.stats();
+
+    expect(stats).toHaveProperty("totalMeetings");
+    expect(stats).toHaveProperty("totalRecommendations");
+    expect(stats).toHaveProperty("doneRecommendations");
+    expect(stats).toHaveProperty("achievementRate");
+    expect(typeof stats.achievementRate).toBe("number");
+    expect(stats.achievementRate).toBeGreaterThanOrEqual(0);
+    expect(stats.achievementRate).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("recommendations.checkSimilar", () => {
+  it("returns empty array for short queries", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.recommendations.checkSimilar({ title: "ab" });
+    expect(result).toEqual([]);
+  });
+
+  it("returns array for valid query", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const result = await caller.recommendations.checkSimilar({ title: "برنامج تحفيظ" });
+    expect(Array.isArray(result)).toBe(true);
+  });
+});
+
+describe("meetings.list", () => {
+  it("returns array of meetings", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const meetings = await caller.meetings.list({});
+    expect(Array.isArray(meetings)).toBe(true);
+  });
+});
+
+describe("ideas.list", () => {
+  it("returns array of ideas", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const ideas = await caller.ideas.list();
+    expect(Array.isArray(ideas)).toBe(true);
+  });
+});
+
+describe("members.list", () => {
+  it("returns array of members", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const members = await caller.members.list();
+    expect(Array.isArray(members)).toBe(true);
+  });
+});
