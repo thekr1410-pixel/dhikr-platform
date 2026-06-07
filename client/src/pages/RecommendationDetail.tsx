@@ -13,24 +13,25 @@ import {
   AlertTriangle,
   ArrowLeft,
   Award,
-  BookOpen,
   Calendar,
   CheckCircle2,
-  Clock,
   Edit,
   ExternalLink,
   FileText,
+  Image,
   Lightbulb,
   Link2,
+  Loader2,
   Plus,
   Save,
   Trash2,
   TrendingUp,
+  Upload,
   User,
   X,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
 
@@ -61,13 +62,26 @@ const statusBadgeMap: Record<string, string> = {
   "ملغاة": "status-badge status-cancelled",
 };
 
+// Map file extensions → evidence type
+function getEvidenceType(file: File): "صورة" | "PDF" | "Word" | "أخرى" {
+  const name = file.name.toLowerCase();
+  if (file.type.startsWith("image/")) return "صورة";
+  if (name.endsWith(".pdf") || file.type === "application/pdf") return "PDF";
+  if (name.endsWith(".doc") || name.endsWith(".docx") || file.type.includes("word")) return "Word";
+  return "أخرى";
+}
+
+const MAX_FILE_MB = 15;
+
 export default function RecommendationDetail() {
   const { id } = useParams<{ id: string }>();
   const recId = parseInt(id ?? "0");
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data, isLoading } = trpc.recommendations.byId.useQuery({ id: recId });
+
   const updateRec = trpc.recommendations.update.useMutation({
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
@@ -76,23 +90,34 @@ export default function RecommendationDetail() {
       setEditing(false);
     },
   });
+
   const deleteEvidence = trpc.evidences.delete.useMutation({
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
       toast.success("تم الحذف");
     },
   });
+
   const createEvidence = trpc.evidences.create.useMutation({
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
       toast.success("تمت إضافة الشاهد");
-      setShowAddEvidence(false);
-      setEvidenceName("");
-      setEvidenceUrl("");
-      setEvidenceType("رابط");
+      resetEvidenceForm();
     },
   });
 
+  const uploadFile = trpc.evidences.uploadFile.useMutation({
+    onSuccess: () => {
+      utils.recommendations.byId.invalidate({ id: recId });
+      toast.success("تم رفع الملف وإضافته كشاهد");
+      resetEvidenceForm();
+    },
+    onError: (err) => {
+      toast.error("فشل رفع الملف: " + err.message);
+    },
+  });
+
+  // Edit state
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -102,10 +127,25 @@ export default function RecommendationDetail() {
   const [editWaitingReason, setEditWaitingReason] = useState<typeof WAITING_REASONS[number] | "">("");
   const [editWaitingOther, setEditWaitingOther] = useState("");
 
+  // Evidence state
   const [showAddEvidence, setShowAddEvidence] = useState(false);
+  const [evidenceMode, setEvidenceMode] = useState<"file" | "link">("file");
   const [evidenceType, setEvidenceType] = useState<"صورة" | "PDF" | "Word" | "رابط" | "أخرى">("رابط");
   const [evidenceName, setEvidenceName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const resetEvidenceForm = () => {
+    setShowAddEvidence(false);
+    setEvidenceMode("file");
+    setEvidenceType("رابط");
+    setEvidenceName("");
+    setEvidenceUrl("");
+    setSelectedFile(null);
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   if (isLoading) {
     return (
@@ -156,17 +196,57 @@ export default function RecommendationDetail() {
       waitingReason: editWaitingReason || null,
       waitingReasonOther: editWaitingOther || null,
       journeyStage:
-        editStatus === "منجزة"
-          ? 6
-          : editStatus === "جاري التنفيذ"
-          ? 4
-          : editStatus === "لم يبدأ"
-          ? 2
-          : rec.journeyStage,
+        editStatus === "منجزة" ? 6
+        : editStatus === "جاري التنفيذ" ? 4
+        : editStatus === "لم يبدأ" ? 2
+        : rec.journeyStage,
     });
   };
 
-  const handleAddEvidence = () => {
+  // Handle file selection
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sizeMB = file.size / (1024 * 1024);
+    if (sizeMB > MAX_FILE_MB) {
+      toast.error(`حجم الملف يتجاوز ${MAX_FILE_MB} ميجابايت`);
+      e.target.value = "";
+      return;
+    }
+    setSelectedFile(file);
+    setEvidenceName(file.name);
+    setEvidenceType(getEvidenceType(file));
+  };
+
+  // Upload file as base64 to server
+  const handleUploadFile = async () => {
+    if (!selectedFile) { toast.error("يرجى اختيار ملف"); return; }
+    setUploading(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = (reader.result as string).split(",")[1];
+        await uploadFile.mutateAsync({
+          recommendationId: recId,
+          fileName: selectedFile.name,
+          mimeType: selectedFile.type || "application/octet-stream",
+          base64Data: base64,
+          type: evidenceType === "رابط" ? "أخرى" : evidenceType,
+        });
+        setUploading(false);
+      };
+      reader.onerror = () => {
+        toast.error("فشل قراءة الملف");
+        setUploading(false);
+      };
+      reader.readAsDataURL(selectedFile);
+    } catch {
+      setUploading(false);
+    }
+  };
+
+  // Add link evidence
+  const handleAddLink = () => {
     if (!evidenceName.trim() || !evidenceUrl.trim()) {
       toast.error("يرجى إدخال الاسم والرابط");
       return;
@@ -177,6 +257,14 @@ export default function RecommendationDetail() {
       name: evidenceName,
       url: evidenceUrl,
     });
+  };
+
+  const evidenceIcon = (type: string) => {
+    if (type === "صورة") return <Image size={14} className="text-primary" />;
+    if (type === "PDF") return <FileText size={14} className="text-red-500" />;
+    if (type === "Word") return <FileText size={14} className="text-blue-500" />;
+    if (type === "رابط") return <Link2 size={14} className="text-primary" />;
+    return <Award size={14} className="text-primary" />;
   };
 
   return (
@@ -198,10 +286,7 @@ export default function RecommendationDetail() {
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
               {rec.assignee && (
-                <span className="flex items-center gap-1">
-                  <User size={13} />
-                  {rec.assignee}
-                </span>
+                <span className="flex items-center gap-1"><User size={13} />{rec.assignee}</span>
               )}
               {rec.dueDate && (
                 <span className="flex items-center gap-1">
@@ -226,26 +311,16 @@ export default function RecommendationDetail() {
               {JOURNEY_STEPS.map((step, idx) => (
                 <div key={step.stage} className="flex items-center shrink-0">
                   <div className="journey-step">
-                    <div
-                      className={cn(
-                        "journey-step-circle",
-                        rec.journeyStage >= step.stage && "completed",
-                        rec.journeyStage === step.stage && "active"
-                      )}
-                    >
+                    <div className={cn("journey-step-circle",
+                      rec.journeyStage >= step.stage && "completed",
+                      rec.journeyStage === step.stage && "active"
+                    )}>
                       <step.icon size={16} />
                     </div>
-                    <span className="text-xs text-muted-foreground mt-1 whitespace-nowrap">
-                      {step.label}
-                    </span>
+                    <span className="text-xs text-muted-foreground mt-1 whitespace-nowrap">{step.label}</span>
                   </div>
                   {idx < JOURNEY_STEPS.length - 1 && (
-                    <div
-                      className={cn(
-                        "journey-connector mx-1",
-                        rec.journeyStage > step.stage && "completed"
-                      )}
-                    />
+                    <div className={cn("journey-connector mx-1", rec.journeyStage > step.stage && "completed")} />
                   )}
                 </div>
               ))}
@@ -263,8 +338,7 @@ export default function RecommendationDetail() {
               </CardTitle>
               {isAuthenticated && !editing && (
                 <Button size="sm" variant="outline" onClick={startEditing}>
-                  <Edit size={14} className="ml-1" />
-                  تعديل
+                  <Edit size={14} className="ml-1" />تعديل
                 </Button>
               )}
             </div>
@@ -278,12 +352,7 @@ export default function RecommendationDetail() {
                 </div>
                 <div>
                   <Label>الوصف</Label>
-                  <Textarea
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    rows={3}
-                    className="mt-1 resize-none"
-                  />
+                  <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={3} className="mt-1 resize-none" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -298,13 +367,9 @@ export default function RecommendationDetail() {
                 <div>
                   <Label>الحالة</Label>
                   <Select value={editStatus} onValueChange={(v) => setEditStatus(v as any)}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {ALL_STATUSES.map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
-                      ))}
+                      {ALL_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -312,39 +377,26 @@ export default function RecommendationDetail() {
                   <div className="space-y-2 p-3 rounded-xl bg-purple-50 border border-purple-200">
                     <Label>سبب الانتظار</Label>
                     <Select value={editWaitingReason} onValueChange={(v) => setEditWaitingReason(v as any)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="اختر السبب" />
-                      </SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="اختر السبب" /></SelectTrigger>
                       <SelectContent>
-                        {WAITING_REASONS.map((r) => (
-                          <SelectItem key={r} value={r}>{r}</SelectItem>
-                        ))}
+                        {WAITING_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                       </SelectContent>
                     </Select>
                     {editWaitingReason === "سبب آخر" && (
-                      <Textarea
-                        value={editWaitingOther}
-                        onChange={(e) => setEditWaitingOther(e.target.value)}
-                        placeholder="اذكر السبب..."
-                        rows={2}
-                        className="resize-none"
-                      />
+                      <Textarea value={editWaitingOther} onChange={(e) => setEditWaitingOther(e.target.value)} placeholder="اذكر السبب..." rows={2} className="resize-none" />
                     )}
                   </div>
                 )}
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" onClick={() => setEditing(false)}>إلغاء</Button>
                   <Button onClick={handleSave} disabled={updateRec.isPending}>
-                    <Save size={14} className="ml-1" />
-                    حفظ
+                    <Save size={14} className="ml-1" />حفظ
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
-                {rec.description && (
-                  <p className="text-sm text-foreground leading-relaxed">{rec.description}</p>
-                )}
+                {rec.description && <p className="text-sm text-foreground leading-relaxed">{rec.description}</p>}
                 {rec.status === "في الانتظار" && rec.waitingReason && (
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-purple-50 border border-purple-200">
                     <AlertTriangle size={16} className="text-purple-600 shrink-0" />
@@ -381,50 +433,146 @@ export default function RecommendationDetail() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
+
+            {/* Add Evidence Form */}
             {showAddEvidence && (
-              <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-xs">نوع الشاهد</Label>
-                    <Select value={evidenceType} onValueChange={(v) => setEvidenceType(v as any)}>
-                      <SelectTrigger className="mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {["صورة", "PDF", "Word", "رابط", "أخرى"].map((t) => (
-                          <SelectItem key={t} value={t}>{t}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+              <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
+                {/* Mode toggle */}
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setEvidenceMode("file")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
+                      evidenceMode === "file"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    )}
+                  >
+                    <Upload size={14} />
+                    رفع ملف
+                  </button>
+                  <button
+                    onClick={() => setEvidenceMode("link")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
+                      evidenceMode === "link"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    )}
+                  >
+                    <Link2 size={14} />
+                    إضافة رابط
+                  </button>
+                </div>
+
+                {evidenceMode === "file" ? (
+                  /* ===== FILE UPLOAD MODE ===== */
+                  <div className="space-y-3">
+                    {/* Drop zone */}
+                    <div
+                      className="border-2 border-dashed border-primary/30 rounded-xl p-6 text-center cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload size={28} className="mx-auto mb-2 text-primary/50" />
+                      <p className="text-sm font-medium text-foreground">
+                        اضغط لاختيار ملف
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        PDF، Word، صور (JPG، PNG) — حد أقصى {MAX_FILE_MB} ميجابايت
+                      </p>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
+                        onChange={handleFileChange}
+                      />
+                    </div>
+
+                    {/* Selected file preview */}
+                    {selectedFile && (
+                      <div className="flex items-center gap-3 p-3 rounded-xl bg-background border border-border">
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                          {evidenceIcon(evidenceType)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{selectedFile.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {evidenceType} · {(selectedFile.size / 1024).toFixed(0)} كيلوبايت
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                          className="p-1 rounded hover:bg-muted"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 justify-end">
+                      <Button size="sm" variant="outline" onClick={resetEvidenceForm}>إلغاء</Button>
+                      <Button
+                        size="sm"
+                        onClick={handleUploadFile}
+                        disabled={!selectedFile || uploading || uploadFile.isPending}
+                        className="gap-1.5"
+                      >
+                        {(uploading || uploadFile.isPending) ? (
+                          <><Loader2 size={14} className="animate-spin" />جاري الرفع...</>
+                        ) : (
+                          <><Upload size={14} />رفع الملف</>
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-xs">الاسم</Label>
-                    <Input
-                      value={evidenceName}
-                      onChange={(e) => setEvidenceName(e.target.value)}
-                      placeholder="اسم الملف أو الشاهد"
-                      className="mt-1"
-                    />
+                ) : (
+                  /* ===== LINK MODE ===== */
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">نوع الشاهد</Label>
+                        <Select value={evidenceType} onValueChange={(v) => setEvidenceType(v as any)}>
+                          <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {["رابط", "صورة", "PDF", "Word", "أخرى"].map((t) => (
+                              <SelectItem key={t} value={t}>{t}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">الاسم</Label>
+                        <Input
+                          value={evidenceName}
+                          onChange={(e) => setEvidenceName(e.target.value)}
+                          placeholder="اسم الشاهد"
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">الرابط</Label>
+                      <Input
+                        value={evidenceUrl}
+                        onChange={(e) => setEvidenceUrl(e.target.value)}
+                        placeholder="https://..."
+                        className="mt-1"
+                        dir="ltr"
+                      />
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <Button size="sm" variant="outline" onClick={resetEvidenceForm}>إلغاء</Button>
+                      <Button size="sm" onClick={handleAddLink} disabled={createEvidence.isPending}>
+                        إضافة
+                      </Button>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <Label className="text-xs">الرابط أو المسار</Label>
-                  <Input
-                    value={evidenceUrl}
-                    onChange={(e) => setEvidenceUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="mt-1"
-                  />
-                </div>
-                <div className="flex gap-2 justify-end">
-                  <Button size="sm" variant="outline" onClick={() => setShowAddEvidence(false)}>إلغاء</Button>
-                  <Button size="sm" onClick={handleAddEvidence} disabled={createEvidence.isPending}>
-                    إضافة
-                  </Button>
-                </div>
+                )}
               </div>
             )}
 
+            {/* Evidence list */}
             {evidences.length === 0 && !showAddEvidence ? (
               <p className="text-sm text-muted-foreground text-center py-4">
                 لم تتم إضافة أي شواهد بعد
@@ -437,7 +585,7 @@ export default function RecommendationDetail() {
                     className="flex items-center gap-3 p-3 rounded-xl border border-border/50 hover:bg-muted/30 transition-colors"
                   >
                     <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                      <Award size={14} className="text-primary" />
+                      {evidenceIcon(ev.type)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{ev.name}</p>
@@ -449,6 +597,7 @@ export default function RecommendationDetail() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                        title="فتح"
                       >
                         <ExternalLink size={14} className="text-primary" />
                       </a>
@@ -456,6 +605,7 @@ export default function RecommendationDetail() {
                         <button
                           onClick={() => deleteEvidence.mutate({ id: ev.id })}
                           className="p-1.5 rounded-lg hover:bg-destructive/10 transition-colors text-destructive"
+                          title="حذف"
                         >
                           <Trash2 size={14} />
                         </button>
