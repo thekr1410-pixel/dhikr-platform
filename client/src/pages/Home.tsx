@@ -86,7 +86,7 @@ export default function Home() {
             <img
               src="/manus-storage/dhikr-platform-logo_38b47890.webp"
               alt="مدوّنة ذِكر"
-              className="h-16 w-auto object-contain"
+              className="h-24 w-auto object-contain"
             />
           </div>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground">

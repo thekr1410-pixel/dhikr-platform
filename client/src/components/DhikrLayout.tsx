@@ -89,13 +89,13 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
             <X size={20} />
           </button>
 
-          {/* Platform logo - مدوّنة ذكر */}
+          {/* Platform logo - مدوّنة ذكر — أبيض على الخلفية الداكنة */}
           <img
             src="/manus-storage/dhikr-platform-logo_38b47890.webp"
             alt="مدوّنة ذكر"
-            className="w-52 h-auto object-contain"
+            className="w-full h-auto object-contain brightness-0 invert"
           />
-          <p className="text-sidebar-foreground/60 text-xs text-center">
+          <p className="text-sidebar-foreground/70 text-sm text-center font-medium">
             نحو إنجازٍ موثّقٍ ومستدام
           </p>
 
@@ -106,7 +106,7 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
           <img
             src="/manus-storage/dhikr-logo_8a42e3e4.webp"
             alt="جمعية ذِكر لتحفيظ القرآن الكريم"
-            className="w-56 h-auto object-contain"
+            className="w-full h-auto object-contain"
           />
         </div>
 
