@@ -83,9 +83,9 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
         <div className="flex items-center justify-between px-4 py-4 border-b border-sidebar-border">
           <div className="flex items-center gap-2">
             <img
-              src="/manus-storage/dhikr-logo_5a23f628.webp"
-              alt="جمعية ذِكر لتحفيظ القرآن الكريم"
-              className="h-12 w-auto object-contain brightness-0 invert opacity-90"
+              src="/manus-storage/dhikr-platform-logo_38b47890.webp"
+              alt="مدوّنة ذِكر"
+              className="h-12 w-auto object-contain"
             />
           </div>
           <button

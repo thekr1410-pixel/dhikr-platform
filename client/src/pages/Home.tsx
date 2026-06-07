@@ -84,13 +84,13 @@ export default function Home() {
           <div>
           <div className="flex items-center gap-4 mb-2">
             <img
-              src="/manus-storage/dhikr-logo_5a23f628.webp"
-              alt="جمعية ذِكر لتحفيظ القرآن الكريم"
-              className="h-14 w-auto object-contain"
+              src="/manus-storage/dhikr-platform-logo_38b47890.webp"
+              alt="مدوّنة ذِكر"
+              className="h-16 w-auto object-contain"
             />
           </div>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-            منصة <span className="text-primary">ذِكر</span> لإدارة الاجتماعات
+            <span className="text-primary">مدوّنة ذِكر</span> — إدارة الاجتماعات
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
