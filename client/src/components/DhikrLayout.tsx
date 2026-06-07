@@ -73,27 +73,41 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed top-0 right-0 h-full z-50 w-64 flex flex-col transition-transform duration-300",
+          "fixed top-0 right-0 h-full z-50 w-72 flex flex-col transition-transform duration-300",
           "lg:translate-x-0 lg:static lg:z-auto",
           sidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0",
           "bg-sidebar text-sidebar-foreground shadow-2xl"
         )}
       >
         {/* Logo */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-sidebar-border">
-          <div className="flex items-center gap-2">
-            <img
-              src="/manus-storage/dhikr-platform-logo_38b47890.webp"
-              alt="مدوّنة ذِكر"
-              className="h-12 w-auto object-contain"
-            />
-          </div>
+        <div className="relative flex flex-col items-center gap-4 px-4 py-5 border-b border-sidebar-border">
+          {/* Close button mobile */}
           <button
-            className="lg:hidden text-sidebar-foreground/60 hover:text-sidebar-foreground"
+            className="lg:hidden absolute top-3 left-3 text-sidebar-foreground/60 hover:text-sidebar-foreground"
             onClick={() => setSidebarOpen(false)}
           >
             <X size={20} />
           </button>
+
+          {/* Platform logo - مدوّنة ذكر */}
+          <img
+            src="/manus-storage/dhikr-platform-logo_38b47890.webp"
+            alt="مدوّنة ذكر"
+            className="w-52 h-auto object-contain"
+          />
+          <p className="text-sidebar-foreground/60 text-xs text-center">
+            نحو إنجازٍ موثّقٍ ومستدام
+          </p>
+
+          {/* Divider */}
+          <div className="w-full border-t border-sidebar-border/40" />
+
+          {/* Association logo - شعار الجمعية */}
+          <img
+            src="/manus-storage/dhikr-logo_8a42e3e4.webp"
+            alt="جمعية ذِكر لتحفيظ القرآن الكريم"
+            className="w-56 h-auto object-contain"
+          />
         </div>
 
         {/* Navigation */}
