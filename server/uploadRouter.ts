@@ -21,6 +21,25 @@ function getEvidenceType(mimeType: string, fileName: string): "صورة" | "PDF"
   return "أخرى";
 }
 
+// Generate an ASCII-safe storage key (storage backend rejects non-ASCII paths)
+function safeStorageKey(prefix: string, fileName: string): string {
+  // Extract extension safely
+  const lastDot = fileName.lastIndexOf(".");
+  const ext = lastDot >= 0 ? fileName.slice(lastDot).replace(/[^\x00-\x7F]/g, "") : "";
+  // Random ASCII id
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}/${Date.now()}-${rand}${ext}`;
+}
+
+// Decode multer's latin1-encoded original filename back to UTF-8 (Arabic support)
+function decodeFileName(name: string): string {
+  try {
+    return Buffer.from(name, "latin1").toString("utf8");
+  } catch {
+    return name;
+  }
+}
+
 export function registerUploadRoutes(app: Router | any) {
   // Upload evidence for a recommendation
   app.post(
@@ -46,16 +65,17 @@ export function registerUploadRoutes(app: Router | any) {
 
         const results = [];
         for (const file of files) {
-          const fileKey = `evidences/${recommendationId}/${Date.now()}-${file.originalname}`;
+          const displayName = decodeFileName(file.originalname);
+          const fileKey = safeStorageKey(`evidences/${recommendationId}`, displayName);
           const { key, url } = await storagePut(fileKey, file.buffer, file.mimetype);
           await createEvidence({
             recommendationId,
-            type: getEvidenceType(file.mimetype, file.originalname),
-            name: file.originalname,
+            type: getEvidenceType(file.mimetype, displayName),
+            name: displayName,
             url,
             fileKey: key,
           });
-          results.push({ name: file.originalname, url });
+          results.push({ name: displayName, url });
         }
 
         return res.json({ success: true, count: results.length, files: results });
@@ -89,16 +109,17 @@ export function registerUploadRoutes(app: Router | any) {
 
         const results = [];
         for (const file of files) {
-          const fileKey = `task-evidences/${taskId}/${Date.now()}-${file.originalname}`;
+          const displayName = decodeFileName(file.originalname);
+          const fileKey = safeStorageKey(`task-evidences/${taskId}`, displayName);
           const { key, url } = await storagePut(fileKey, file.buffer, file.mimetype);
           await createTaskEvidence({
             taskId,
-            type: getEvidenceType(file.mimetype, file.originalname),
-            name: file.originalname,
+            type: getEvidenceType(file.mimetype, displayName),
+            name: displayName,
             url,
             fileKey: key,
           });
-          results.push({ name: file.originalname, url });
+          results.push({ name: displayName, url });
         }
 
         return res.json({ success: true, count: results.length, files: results });
