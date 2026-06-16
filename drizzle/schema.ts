@@ -151,3 +151,45 @@ export const ideas = mysqlTable("ideas", {
 
 export type Idea = typeof ideas.$inferSelect;
 export type InsertIdea = typeof ideas.$inferInsert;
+
+// ===== DHIKR TASKS TABLE =====
+export const tasks = mysqlTable("tasks", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  assignee: mysqlEnum("assignee", [
+    "عبدالله زاهر الشهري",
+    "عبدالله ناصر الشهري",
+    "أخرى",
+  ]).notNull(),
+  assigneeOther: varchar("assigneeOther", { length: 200 }),
+  status: mysqlEnum("status", [
+    "تم الإنجاز",
+    "لم يتم",
+    "جاري التنفيذ",
+    "ملغاة",
+  ]).default("لم يتم").notNull(),
+  // Optional: linked recommendation
+  recommendationId: int("recommendationId"),
+  dueDate: timestamp("dueDate"),
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Task = typeof tasks.$inferSelect;
+export type InsertTask = typeof tasks.$inferInsert;
+
+// ===== TASK EVIDENCES TABLE =====
+export const taskEvidences = mysqlTable("task_evidences", {
+  id: int("id").autoincrement().primaryKey(),
+  taskId: int("taskId").notNull(),
+  type: mysqlEnum("type", ["صورة", "PDF", "Word", "رابط", "أخرى"]).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  url: text("url").notNull(),
+  fileKey: varchar("fileKey", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type TaskEvidence = typeof taskEvidences.$inferSelect;
+export type InsertTaskEvidence = typeof taskEvidences.$inferInsert;

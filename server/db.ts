@@ -9,6 +9,8 @@ import {
   meetings,
   members,
   recommendations,
+  taskEvidences,
+  tasks,
   users,
   type InsertAgendaItem,
   type InsertAttendance,
@@ -17,6 +19,8 @@ import {
   type InsertMeeting,
   type InsertMember,
   type InsertRecommendation,
+  type InsertTask,
+  type InsertTaskEvidence,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -382,4 +386,72 @@ export async function getMonthlyStats() {
     LIMIT 12
   `);
   return (result[0] as unknown) as Array<{ month: string; total: number; done: number }>;
+}
+
+// ===== DHIKR TASKS =====
+export async function getTasks(filters?: { status?: string; assignee?: string }) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [];
+  if (filters?.status) conditions.push(eq(tasks.status, filters.status as any));
+  if (filters?.assignee) conditions.push(eq(tasks.assignee, filters.assignee as any));
+  const query = db.select().from(tasks).orderBy(desc(tasks.createdAt));
+  if (conditions.length > 0) return query.where(and(...conditions));
+  return query;
+}
+
+export async function getTaskById(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(tasks).where(eq(tasks.id, id)).limit(1);
+  return result[0];
+}
+
+export async function createTask(data: InsertTask) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.insert(tasks).values(data);
+}
+
+export async function updateTask(id: number, data: Partial<InsertTask>) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.update(tasks).set(data).where(eq(tasks.id, id));
+}
+
+export async function deleteTask(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(taskEvidences).where(eq(taskEvidences.taskId, id));
+  return db.delete(tasks).where(eq(tasks.id, id));
+}
+
+// ===== TASK EVIDENCES =====
+export async function getTaskEvidences(taskId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(taskEvidences).where(eq(taskEvidences.taskId, taskId));
+}
+
+export async function createTaskEvidence(data: InsertTaskEvidence) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.insert(taskEvidences).values(data);
+}
+
+export async function deleteTaskEvidence(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.delete(taskEvidences).where(eq(taskEvidences.id, id));
+}
+
+// ===== ACHIEVEMENTS (tasks done + recommendations done) =====
+export async function getAchievements(limit = 10) {
+  const db = await getDb();
+  if (!db) return { tasks: [], recommendations: [] };
+  const [doneTasks, doneRecs] = await Promise.all([
+    db.select().from(tasks).where(eq(tasks.status, "تم الإنجاز")).orderBy(desc(tasks.updatedAt)).limit(limit),
+    db.select().from(recommendations).where(eq(recommendations.status, "منجزة")).orderBy(desc(recommendations.updatedAt)).limit(limit),
+  ]);
+  return { tasks: doneTasks, recommendations: doneRecs };
 }

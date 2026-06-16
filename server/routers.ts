@@ -11,13 +11,22 @@ import {
   createMeeting,
   createMember,
   createRecommendation,
+  createTask,
+  createTaskEvidence,
   deleteAgendaItem,
   deleteEvidence,
   deleteIdea,
   deleteMeeting,
   deleteMember,
   deleteRecommendation,
+  deleteTask,
+  deleteTaskEvidence,
   findSimilarRecommendations,
+  getAchievements,
+  getTaskById,
+  getTaskEvidences,
+  getTasks,
+  updateTask,
   getAgendaByMeeting,
   getAttendanceByMeeting,
   getDashboardStats,
@@ -422,6 +431,82 @@ export const appRouter = router({
         await updateIdea(input.ideaId, { status: "معتمدة" });
         return result;
       }),
+  }),
+
+  // ===== TASKS =====
+  tasks: router({
+    list: publicProcedure
+      .input(z.object({ status: z.string().optional(), assignee: z.string().optional() }).optional())
+      .query(async ({ input }) => {
+        const taskList = await getTasks(input);
+        // Attach evidences to each task
+        const withEvidences = await Promise.all(
+          taskList.map(async (t) => ({
+            ...t,
+            evidences: await getTaskEvidences(t.id),
+          }))
+        );
+        return withEvidences;
+      }),
+    create: protectedProcedure
+      .input(z.object({
+        title: z.string().min(1),
+        description: z.string().optional(),
+        assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]),
+        assigneeOther: z.string().optional(),
+        dueDate: z.date().optional(),
+        recommendationId: z.number().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        return createTask({ ...input, createdBy: ctx.user.id });
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        title: z.string().optional(),
+        description: z.string().optional(),
+        assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]).optional(),
+        assigneeOther: z.string().optional(),
+        status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]).optional(),
+        dueDate: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, dueDate, ...rest } = input;
+        return updateTask(id, { ...rest, ...(dueDate ? { dueDate: new Date(dueDate) } : {}) });
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => deleteTask(input.id)),
+    createEvidence: protectedProcedure
+      .input(z.object({
+        taskId: z.number(),
+        type: z.enum(["صورة", "PDF", "Word", "رابط", "أخرى"]),
+        name: z.string().min(1),
+        url: z.string().min(1),
+      }))
+      .mutation(async ({ input }) => createTaskEvidence(input)),
+    uploadEvidence: protectedProcedure
+      .input(z.object({
+        taskId: z.number(),
+        fileName: z.string(),
+        mimeType: z.string(),
+        base64Data: z.string(),
+        type: z.enum(["صورة", "PDF", "Word", "أخرى"]),
+      }))
+      .mutation(async ({ input }) => {
+        const buffer = Buffer.from(input.base64Data, "base64");
+        const fileKey = `task-evidences/${input.taskId}/${Date.now()}-${input.fileName}`;
+        const { key, url } = await storagePut(fileKey, buffer, input.mimeType);
+        return createTaskEvidence({ taskId: input.taskId, type: input.type, name: input.fileName, url, fileKey: key });
+      }),
+    deleteEvidence: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => deleteTaskEvidence(input.id)),
+  }),
+
+  // ===== ACHIEVEMENTS =====
+  achievements: router({
+    all: publicProcedure.query(async () => getAchievements(8)),
   }),
 
   // ===== SEARCH =====

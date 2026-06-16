@@ -10,20 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
-  ArrowLeft,
-  BookOpen,
-  Calendar,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
-  Edit,
-  FileText,
-  Plus,
-  Save,
-  Sparkles,
-  User,
-  Users,
-  X,
+  ArrowLeft, BookOpen, Calendar, CheckCircle2, ClipboardList,
+  Clock, Download, Edit, FileText, Plus, Save, Sparkles, Trash2, User, Users, X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +32,8 @@ const recStatusMap: Record<string, string> = {
   "ملغاة": "status-badge status-cancelled",
 };
 
+const ALL_REC_STATUSES = ["لم يبدأ", "جاري التنفيذ", "منجزة", "متأخرة", "في الانتظار", "ملغاة"] as const;
+
 export default function MeetingDetail() {
   const { id } = useParams<{ id: string }>();
   const meetingId = parseInt(id ?? "0");
@@ -51,22 +41,27 @@ export default function MeetingDetail() {
   const utils = trpc.useUtils();
 
   const { data, isLoading } = trpc.meetings.byId.useQuery({ id: meetingId });
+
   const updateMeeting = trpc.meetings.update.useMutation({
-    onSuccess: () => {
-      utils.meetings.byId.invalidate({ id: meetingId });
-      toast.success("تم الحفظ");
-    },
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تم الحفظ"); setEditingSummary(false); },
   });
   const createRec = trpc.recommendations.create.useMutation({
-    onSuccess: () => {
-      utils.meetings.byId.invalidate({ id: meetingId });
-      utils.dashboard.stats.invalidate();
-      toast.success("تمت إضافة التوصية");
-      setNewRecTitle("");
-      setNewRecAssignee("");
-      setNewRecDue("");
-      setShowNewRec(false);
-    },
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.dashboard.stats.invalidate(); toast.success("تمت إضافة التوصية"); setShowNewRec(false); setNewRecTitle(""); setNewRecAssignee(""); setNewRecDue(""); setNewRecDesc(""); },
+  });
+  const updateRec = trpc.recommendations.update.useMutation({
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تم التحديث"); setEditingRecId(null); },
+  });
+  const deleteRec = trpc.recommendations.delete.useMutation({
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.dashboard.stats.invalidate(); toast.success("تم الحذف"); setConfirmDeleteRecId(null); },
+  });
+  const createTopic = trpc.agenda.create.useMutation({
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تمت إضافة المحور"); setShowNewTopic(false); setNewTopicTitle(""); setNewTopicDesc(""); },
+  });
+  const updateTopic = trpc.agenda.update.useMutation({
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تم التحديث"); setEditingTopicId(null); },
+  });
+  const deleteTopic = trpc.agenda.delete.useMutation({
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تم الحذف"); },
   });
 
   const [editingSummary, setEditingSummary] = useState(false);
@@ -76,6 +71,18 @@ export default function MeetingDetail() {
   const [newRecDesc, setNewRecDesc] = useState("");
   const [newRecAssignee, setNewRecAssignee] = useState("");
   const [newRecDue, setNewRecDue] = useState("");
+  const [editingRecId, setEditingRecId] = useState<number | null>(null);
+  const [editRecTitle, setEditRecTitle] = useState("");
+  const [editRecAssignee, setEditRecAssignee] = useState("");
+  const [editRecDue, setEditRecDue] = useState("");
+  const [editRecStatus, setEditRecStatus] = useState<typeof ALL_REC_STATUSES[number]>("لم يبدأ");
+  const [confirmDeleteRecId, setConfirmDeleteRecId] = useState<number | null>(null);
+  const [showNewTopic, setShowNewTopic] = useState(false);
+  const [newTopicTitle, setNewTopicTitle] = useState("");
+  const [newTopicDesc, setNewTopicDesc] = useState("");
+  const [editingTopicId, setEditingTopicId] = useState<number | null>(null);
+  const [editTopicTitle, setEditTopicTitle] = useState("");
+  const [editTopicDesc, setEditTopicDesc] = useState("");
 
   if (isLoading) {
     return (
@@ -94,76 +101,70 @@ export default function MeetingDetail() {
       <DhikrLayout>
         <div className="text-center py-16 text-muted-foreground">
           <p>الاجتماع غير موجود</p>
-          <Link href="/meetings">
-            <Button variant="outline" className="mt-4">العودة للاجتماعات</Button>
-          </Link>
+          <Link href="/meetings"><Button variant="outline" className="mt-4">العودة للاجتماعات</Button></Link>
         </div>
       </DhikrLayout>
     );
   }
 
   const { meeting, attendance, agenda, recommendations } = data;
-
-  const handleSaveSummary = () => {
-    updateMeeting.mutate({ id: meetingId, summary, status: "منتهٍ" });
-    setEditingSummary(false);
-  };
-
-  const handleAddRec = () => {
-    if (!newRecTitle.trim()) {
-      toast.error("يرجى إدخال عنوان التوصية");
-      return;
-    }
-    createRec.mutate({
-      meetingId,
-      title: newRecTitle,
-      description: newRecDesc || undefined,
-      assignee: newRecAssignee || undefined,
-      dueDate: newRecDue || undefined,
-    });
-  };
-
   const presentCount = attendance.filter((a) => a.status === "حاضر").length;
-  const excusedCount = attendance.filter((a) => a.status === "معتذر").length;
-  const absentCount = attendance.filter((a) => a.status === "غائب").length;
+
+  // ===== PDF EXPORT =====
+  const handleExportPDF = () => {
+    const lines: string[] = [];
+    lines.push(`محضر اجتماع: ${meeting.title}`);
+    lines.push(`التاريخ: ${new Date(meeting.date).toLocaleDateString("ar-SA", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}`);
+    if (meeting.startTime) lines.push(`الوقت: ${meeting.startTime}${meeting.endTime ? ` - ${meeting.endTime}` : ""}`);
+    if (meeting.secretary) lines.push(`المقرر: ${meeting.secretary}`);
+    lines.push(`النوع: ${meeting.type}`);
+    lines.push("");
+    lines.push("الحضور:");
+    attendance.forEach((a) => lines.push(`  • ${a.memberName} — ${a.status}`));
+    lines.push("");
+    lines.push("محاور الاجتماع:");
+    agenda.forEach((item, i) => lines.push(`  ${i + 1}. ${item.title}${item.description ? ` — ${item.description}` : ""}`));
+    lines.push("");
+    lines.push("التوصيات:");
+    recommendations.forEach((r, i) => {
+      lines.push(`  ${i + 1}. ${r.title}`);
+      if (r.assignee) lines.push(`     المسؤول: ${r.assignee}`);
+      if (r.dueDate) lines.push(`     الاستحقاق: ${new Date(r.dueDate).toLocaleDateString("ar-SA")}`);
+      lines.push(`     الحالة: ${r.status}`);
+    });
+    if (meeting.summary) { lines.push(""); lines.push("ملخص الاجتماع:"); lines.push(meeting.summary); }
+
+    const content = lines.join("\n");
+    const blob = new Blob(["\uFEFF" + content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `محضر-${meeting.title}-${new Date(meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("تم تصدير المحضر");
+  };
 
   return (
     <DhikrLayout>
       <div className="max-w-3xl mx-auto space-y-6 animate-fade-in-up">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <Link href="/meetings">
-            <a className="mt-1 p-2 rounded-lg hover:bg-muted transition-colors">
-              <ArrowLeft size={18} />
-            </a>
-          </Link>
+          <Link href="/meetings"><a className="mt-1 p-2 rounded-lg hover:bg-muted transition-colors"><ArrowLeft size={18} /></a></Link>
           <div className="flex-1">
-            <h1 className="text-xl font-bold">{meeting.title}</h1>
+            <div className="flex items-start justify-between gap-2">
+              <h1 className="text-xl font-bold">{meeting.title}</h1>
+              {isAuthenticated && (
+                <Button size="sm" variant="outline" onClick={handleExportPDF} className="gap-1.5 shrink-0">
+                  <Download size={14} />تصدير المحضر
+                </Button>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <Calendar size={13} />
-                {new Date(meeting.date).toLocaleDateString("ar-SA", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </span>
-              {meeting.startTime && (
-                <span className="flex items-center gap-1">
-                  <Clock size={13} />
-                  {meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}
-                </span>
-              )}
-              {meeting.secretary && (
-                <span className="flex items-center gap-1">
-                  <User size={13} />
-                  {meeting.secretary}
-                </span>
-              )}
-              <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs font-medium">
-                {meeting.type}
-              </span>
+              <span className="flex items-center gap-1"><Calendar size={13} />{new Date(meeting.date).toLocaleDateString("ar-SA", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+              {meeting.startTime && <span className="flex items-center gap-1"><Clock size={13} />{meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}</span>}
+              {meeting.secretary && <span className="flex items-center gap-1"><User size={13} />{meeting.secretary}</span>}
+              <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs font-medium">{meeting.type}</span>
             </div>
           </div>
         </div>
@@ -172,60 +173,76 @@ export default function MeetingDetail() {
         <Card className="glass border-border/50">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Users size={16} className="text-primary" />
-              الحضور
+              <Users size={16} className="text-primary" />الحضور
               <div className="flex gap-2 mr-auto text-xs font-normal">
                 <span className="text-green-600">{presentCount} حاضر</span>
-                <span className="text-yellow-600">{excusedCount} معتذر</span>
-                <span className="text-red-600">{absentCount} غائب</span>
+                <span className="text-yellow-600">{attendance.filter((a) => a.status === "معتذر").length} معتذر</span>
+                <span className="text-red-600">{attendance.filter((a) => a.status === "غائب").length} غائب</span>
               </div>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {attendance.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-3">لم يتم تسجيل الحضور</p>
-            ) : (
+            {attendance.length === 0 ? <p className="text-sm text-muted-foreground text-center py-3">لم يتم تسجيل الحضور</p> : (
               <div className="flex flex-wrap gap-2">
                 {attendance.map((att) => (
-                  <span
-                    key={att.id}
-                    className={cn(
-                      "text-xs px-3 py-1.5 rounded-full font-medium",
-                      statusColors[att.status]
-                    )}
-                  >
-                    {att.memberName}
-                  </span>
+                  <span key={att.id} className={cn("text-xs px-3 py-1.5 rounded-full font-medium", statusColors[att.status])}>{att.memberName}</span>
                 ))}
               </div>
             )}
           </CardContent>
         </Card>
 
-        {/* Agenda */}
+        {/* Topics (محاور الاجتماع) */}
         <Card className="glass border-border/50">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <ClipboardList size={16} className="text-primary" />
-              جدول الأعمال
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2"><ClipboardList size={16} className="text-primary" />محاور الاجتماع</CardTitle>
+              {isAuthenticated && (
+                <Button size="sm" variant="outline" onClick={() => setShowNewTopic(!showNewTopic)}><Plus size={14} className="ml-1" />إضافة محور</Button>
+              )}
+            </div>
           </CardHeader>
-          <CardContent>
-            {agenda.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-3">لا توجد بنود</p>
+          <CardContent className="space-y-2">
+            {showNewTopic && (
+              <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                <Input value={newTopicTitle} onChange={(e) => setNewTopicTitle(e.target.value)} placeholder="عنوان المحور *" />
+                <Textarea value={newTopicDesc} onChange={(e) => setNewTopicDesc(e.target.value)} placeholder="ملاحظات" rows={2} className="resize-none text-sm" />
+                <div className="flex gap-2 justify-end">
+                  <Button size="sm" variant="outline" onClick={() => setShowNewTopic(false)}>إلغاء</Button>
+                  <Button size="sm" onClick={() => { if (!newTopicTitle.trim()) { toast.error("يرجى إدخال العنوان"); return; } createTopic.mutate({ meetingId, title: newTopicTitle, description: newTopicDesc || undefined, order: agenda.length + 1 }); }} disabled={createTopic.isPending}>إضافة</Button>
+                </div>
+              </div>
+            )}
+            {agenda.length === 0 && !showNewTopic ? (
+              <p className="text-sm text-muted-foreground text-center py-3">لا توجد محاور</p>
             ) : (
               <ol className="space-y-2">
                 {agenda.map((item, idx) => (
-                  <li key={item.id} className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="text-sm font-medium">{item.title}</p>
-                      {item.description && (
-                        <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>
-                      )}
-                    </div>
+                  <li key={item.id}>
+                    {editingTopicId === item.id ? (
+                      <div className="p-2 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                        <Input value={editTopicTitle} onChange={(e) => setEditTopicTitle(e.target.value)} />
+                        <Textarea value={editTopicDesc} onChange={(e) => setEditTopicDesc(e.target.value)} rows={2} className="resize-none text-sm" />
+                        <div className="flex gap-2 justify-end">
+                          <Button size="sm" variant="outline" onClick={() => setEditingTopicId(null)}>إلغاء</Button>
+                          <Button size="sm" onClick={() => updateTopic.mutate({ id: item.id, title: editTopicTitle, description: editTopicDesc || undefined })} disabled={updateTopic.isPending}>حفظ</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-3 group">
+                        <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{idx + 1}</span>
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{item.title}</p>
+                          {item.description && <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>}
+                        </div>
+                        {isAuthenticated && (
+                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onClick={() => { setEditingTopicId(item.id); setEditTopicTitle(item.title); setEditTopicDesc(item.description ?? ""); }} className="p-1 rounded hover:bg-muted"><Edit size={12} className="text-muted-foreground" /></button>
+                            <button onClick={() => deleteTopic.mutate({ id: item.id })} className="p-1 rounded hover:bg-destructive/10"><Trash2 size={12} className="text-destructive" /></button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -237,78 +254,67 @@ export default function MeetingDetail() {
         <Card className="glass border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base flex items-center gap-2">
-                <FileText size={16} className="text-primary" />
-                التوصيات ({recommendations.length})
-              </CardTitle>
-              {isAuthenticated && (
-                <Button size="sm" variant="outline" onClick={() => setShowNewRec(!showNewRec)}>
-                  <Plus size={14} className="ml-1" />
-                  توصية جديدة
-                </Button>
-              )}
+              <CardTitle className="text-base flex items-center gap-2"><FileText size={16} className="text-primary" />التوصيات ({recommendations.length})</CardTitle>
+              {isAuthenticated && <Button size="sm" variant="outline" onClick={() => setShowNewRec(!showNewRec)}><Plus size={14} className="ml-1" />توصية جديدة</Button>}
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {showNewRec && (
               <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
-                <Input
-                  value={newRecTitle}
-                  onChange={(e) => setNewRecTitle(e.target.value)}
-                  placeholder="عنوان التوصية *"
-                />
-                <Textarea
-                  value={newRecDesc}
-                  onChange={(e) => setNewRecDesc(e.target.value)}
-                  placeholder="وصف مختصر"
-                  rows={2}
-                  className="resize-none text-sm"
-                />
+                <Input value={newRecTitle} onChange={(e) => setNewRecTitle(e.target.value)} placeholder="عنوان التوصية *" />
+                <Textarea value={newRecDesc} onChange={(e) => setNewRecDesc(e.target.value)} placeholder="وصف مختصر" rows={2} className="resize-none text-sm" />
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    value={newRecAssignee}
-                    onChange={(e) => setNewRecAssignee(e.target.value)}
-                    placeholder="المسؤول"
-                  />
-                  <Input
-                    type="date"
-                    value={newRecDue}
-                    onChange={(e) => setNewRecDue(e.target.value)}
-                  />
+                  <Input value={newRecAssignee} onChange={(e) => setNewRecAssignee(e.target.value)} placeholder="المسؤول" />
+                  <Input type="date" value={newRecDue} onChange={(e) => setNewRecDue(e.target.value)} />
                 </div>
                 <div className="flex gap-2 justify-end">
-                  <Button size="sm" variant="outline" onClick={() => setShowNewRec(false)}>
-                    إلغاء
-                  </Button>
-                  <Button size="sm" onClick={handleAddRec} disabled={createRec.isPending}>
-                    إضافة
-                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setShowNewRec(false)}>إلغاء</Button>
+                  <Button size="sm" onClick={() => { if (!newRecTitle.trim()) { toast.error("يرجى إدخال عنوان التوصية"); return; } createRec.mutate({ meetingId, title: newRecTitle, description: newRecDesc || undefined, assignee: newRecAssignee || undefined, dueDate: newRecDue || undefined }); }} disabled={createRec.isPending}>إضافة</Button>
                 </div>
               </div>
             )}
-
             {recommendations.length === 0 && !showNewRec ? (
               <p className="text-sm text-muted-foreground text-center py-3">لا توجد توصيات</p>
             ) : (
               <div className="space-y-2">
                 {recommendations.map((rec) => (
-                  <Link key={rec.id} href={`/recommendations/${rec.id}`}>
-                    <a className="flex items-start gap-3 p-3 rounded-xl hover:bg-primary/5 transition-colors group border border-transparent hover:border-primary/20">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium group-hover:text-primary transition-colors">
-                          {rec.title}
-                        </p>
-                        {rec.assignee && (
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            المسؤول: {rec.assignee}
-                          </p>
-                        )}
+                  <div key={rec.id}>
+                    {editingRecId === rec.id ? (
+                      <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+                        <Input value={editRecTitle} onChange={(e) => setEditRecTitle(e.target.value)} placeholder="العنوان" />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input value={editRecAssignee} onChange={(e) => setEditRecAssignee(e.target.value)} placeholder="المسؤول" />
+                          <Input type="date" value={editRecDue} onChange={(e) => setEditRecDue(e.target.value)} />
+                        </div>
+                        <Select value={editRecStatus} onValueChange={(v) => setEditRecStatus(v as any)}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>{ALL_REC_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <div className="flex gap-2 justify-end">
+                          <Button size="sm" variant="outline" onClick={() => setEditingRecId(null)}>إلغاء</Button>
+                          <Button size="sm" onClick={() => updateRec.mutate({ id: rec.id, title: editRecTitle, assignee: editRecAssignee || undefined, dueDate: editRecDue || undefined, status: editRecStatus })} disabled={updateRec.isPending}>حفظ</Button>
+                        </div>
                       </div>
-                      <span className={recStatusMap[rec.status] ?? "status-badge status-pending"}>
-                        {rec.status}
-                      </span>
-                    </a>
-                  </Link>
+                    ) : (
+                      <div className="flex items-start gap-3 p-3 rounded-xl hover:bg-primary/5 transition-colors group border border-transparent hover:border-primary/20">
+                        <div className="flex-1 min-w-0">
+                          <Link href={`/recommendations/${rec.id}`}>
+                            <a className="text-sm font-medium hover:text-primary transition-colors">{rec.title}</a>
+                          </Link>
+                          {rec.assignee && <p className="text-xs text-muted-foreground mt-0.5">المسؤول: {rec.assignee}</p>}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className={recStatusMap[rec.status] ?? "status-badge status-pending"}>{rec.status}</span>
+                          {isAuthenticated && (
+                            <>
+                              <button onClick={() => { setEditingRecId(rec.id); setEditRecTitle(rec.title); setEditRecAssignee(rec.assignee ?? ""); setEditRecDue(rec.dueDate ? new Date(rec.dueDate).toISOString().split("T")[0] : ""); setEditRecStatus(rec.status as any); }} className="p-1 rounded hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"><Edit size={12} className="text-muted-foreground" /></button>
+                              <button onClick={() => setConfirmDeleteRecId(rec.id)} className="p-1 rounded hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={12} className="text-destructive" /></button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -319,21 +325,10 @@ export default function MeetingDetail() {
         <Card className="glass border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles size={16} className="text-primary" />
-                بماذا خرجنا اليوم؟
-              </CardTitle>
+              <CardTitle className="text-base flex items-center gap-2"><Sparkles size={16} className="text-primary" />بماذا خرجنا اليوم؟</CardTitle>
               {isAuthenticated && !editingSummary && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSummary(meeting.summary ?? "");
-                    setEditingSummary(true);
-                  }}
-                >
-                  <Edit size={14} className="ml-1" />
-                  {meeting.summary ? "تعديل" : "إضافة ملخص"}
+                <Button size="sm" variant="outline" onClick={() => { setSummary(meeting.summary ?? ""); setEditingSummary(true); }}>
+                  <Edit size={14} className="ml-1" />{meeting.summary ? "تعديل" : "إضافة ملخص"}
                 </Button>
               )}
             </div>
@@ -341,35 +336,38 @@ export default function MeetingDetail() {
           <CardContent>
             {editingSummary ? (
               <div className="space-y-3">
-                <Textarea
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  placeholder="مثال: اعتماد برنامج جديد، إصدار 5 توصيات، تأجيل بند واحد..."
-                  rows={4}
-                  className="resize-none"
-                />
+                <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="مثال: اعتماد برنامج جديد، إصدار 5 توصيات..." rows={4} className="resize-none" />
                 <div className="flex gap-2 justify-end">
-                  <Button size="sm" variant="outline" onClick={() => setEditingSummary(false)}>
-                    إلغاء
-                  </Button>
-                  <Button size="sm" onClick={handleSaveSummary} disabled={updateMeeting.isPending}>
-                    <Save size={14} className="ml-1" />
-                    حفظ
-                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditingSummary(false)}>إلغاء</Button>
+                  <Button size="sm" onClick={() => updateMeeting.mutate({ id: meetingId, summary, status: "منتهٍ" })} disabled={updateMeeting.isPending}><Save size={14} className="ml-1" />حفظ</Button>
                 </div>
               </div>
             ) : meeting.summary ? (
-              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">
-                {meeting.summary}
-              </p>
+              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{meeting.summary}</p>
             ) : (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                لم يتم إضافة ملخص للاجتماع بعد
-              </p>
+              <p className="text-sm text-muted-foreground text-center py-4">لم يتم إضافة ملخص للاجتماع بعد</p>
             )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Confirm Delete Rec */}
+      {confirmDeleteRecId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm glass shadow-2xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
+                <div><h3 className="font-bold">حذف التوصية</h3><p className="text-sm text-muted-foreground">لا يمكن التراجع عن هذا الإجراء</p></div>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setConfirmDeleteRecId(null)}>إلغاء</Button>
+                <Button variant="destructive" onClick={() => deleteRec.mutate({ id: confirmDeleteRecId })} disabled={deleteRec.isPending} className="gap-1"><Trash2 size={14} />{deleteRec.isPending ? "جاري الحذف..." : "حذف"}</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </DhikrLayout>
   );
 }
