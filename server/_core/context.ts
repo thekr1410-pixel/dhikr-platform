@@ -8,6 +8,14 @@ export type TrpcContext = {
   user: User | null;
 };
 
+export async function verifySession(req: any) {
+  try {
+    return await sdk.authenticateRequest(req);
+  } catch {
+    return null;
+  }
+}
+
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {

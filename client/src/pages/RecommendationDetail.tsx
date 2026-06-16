@@ -246,64 +246,64 @@ export default function RecommendationDetail() {
     e.target.value = "";
   };
 
-  // Upload all selected files sequentially with progress
+  // Upload all selected files using multipart/form-data (no base64 limit)
   const handleUploadFiles = async () => {
     if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
     setUploading(true);
     setUploadProgress(0);
     setFileReadProgress(0);
     let successCount = 0;
-    for (let i = 0; i < selectedFiles.length; i++) {
-      setUploadingIdx(i);
-      setUploadProgress(0);
-      setFileReadProgress(0);
-      const file = selectedFiles[i];
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const reader = new FileReader();
-          // Track reading progress
-          reader.onprogress = (e) => {
-            if (e.lengthComputable) {
-              setFileReadProgress(Math.round((e.loaded / e.total) * 40)); // reading = 0-40%
-            }
-          };
-          reader.onload = async () => {
-            setFileReadProgress(40);
-            setUploadProgress(40);
-            const base64 = (reader.result as string).split(",")[1];
-            // Simulate upload progress (40% -> 95%) since fetch doesn't expose upload progress
-            const progressInterval = setInterval(() => {
-              setUploadProgress((prev) => {
-                if (prev >= 90) { clearInterval(progressInterval); return prev; }
-                return prev + Math.random() * 8;
-              });
-            }, 300);
-            try {
-              await uploadFile.mutateAsync({
-                recommendationId: recId,
-                fileName: file.name,
-                mimeType: file.type || "application/octet-stream",
-                base64Data: base64,
-                type: getEvidenceType(file),
-              });
-              clearInterval(progressInterval);
-              setUploadProgress(100);
-              successCount++;
-              await new Promise(r => setTimeout(r, 400)); // brief pause to show 100%
-              resolve();
-            } catch (err) {
-              clearInterval(progressInterval);
-              reject(err);
-            }
-          };
-          reader.onerror = () => reject(new Error("فشل قراءة الملف"));
-          reader.readAsDataURL(file);
-        });
-      } catch {
-        toast.error(`فشل رفع الملف: ${file.name}`);
-        setUploadProgress(0);
-      }
-    }
+
+    // Upload all files in one multipart request with XHR for real progress
+    await new Promise<void>((resolve) => {
+      const formData = new FormData();
+      selectedFiles.forEach((f) => formData.append("files", f));
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/upload/evidence/${recId}`);
+
+      // Real upload progress
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 95);
+          setUploadProgress(pct);
+          // Approximate per-file index
+          const fileIdx = Math.min(
+            Math.floor((e.loaded / e.total) * selectedFiles.length),
+            selectedFiles.length - 1
+          );
+          setUploadingIdx(fileIdx);
+        }
+      };
+
+      xhr.onload = () => {
+        setUploadProgress(100);
+        if (xhr.status === 200) {
+          try {
+            const result = JSON.parse(xhr.responseText);
+            successCount = result.count ?? selectedFiles.length;
+          } catch {
+            successCount = selectedFiles.length;
+          }
+        } else {
+          try {
+            const err = JSON.parse(xhr.responseText);
+            toast.error("فشل الرفع: " + (err.error || "خطأ غير متوقع"));
+          } catch {
+            toast.error("فشل رفع الملفات");
+          }
+        }
+        resolve();
+      };
+
+      xhr.onerror = () => {
+        toast.error("تعذر الاتصال بالخادم");
+        resolve();
+      };
+
+      xhr.send(formData);
+    });
+
     setUploading(false);
     setUploadingIdx(-1);
     setUploadProgress(0);
