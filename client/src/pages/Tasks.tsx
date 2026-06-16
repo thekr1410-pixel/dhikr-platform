@@ -41,7 +41,7 @@ const statusMap: Record<string, { cls: string; icon: React.ElementType }> = {
   "ملغاة": { cls: "bg-gray-100 text-gray-600", icon: X },
 };
 
-const MAX_MB = 15;
+const MAX_MB = 30;
 
 export default function Tasks() {
   const { isAuthenticated } = useAuth();

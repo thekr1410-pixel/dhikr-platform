@@ -72,7 +72,7 @@ function getEvidenceType(file: File): "صورة" | "PDF" | "Word" | "أخرى" {
   return "أخرى";
 }
 
-const MAX_FILE_MB = 15;
+const MAX_FILE_MB = 30;
 
 export default function RecommendationDetail() {
   const { id } = useParams<{ id: string }>();
