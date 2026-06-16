@@ -140,9 +140,17 @@ export default function RecommendationDetail() {
   const [editWaitingReason, setEditWaitingReason] = useState<typeof WAITING_REASONS[number] | "">("");
   const [editWaitingOther, setEditWaitingOther] = useState("");
 
-  // Evidence state
+  // Evidence state — multi-file + multi-link
   const [showAddEvidence, setShowAddEvidence] = useState(false);
   const [evidenceMode, setEvidenceMode] = useState<"file" | "link">("file");
+  // Multiple files queue
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadingIdx, setUploadingIdx] = useState<number>(-1);
+  // Multiple links queue
+  interface LinkRow { name: string; url: string; type: "صورة" | "PDF" | "Word" | "رابط" | "أخرى"; }
+  const [linkRows, setLinkRows] = useState<LinkRow[]>([{ name: "", url: "", type: "رابط" }]);
+
+  // legacy single-file state (kept for compat)
   const [evidenceType, setEvidenceType] = useState<"صورة" | "PDF" | "Word" | "رابط" | "أخرى">("رابط");
   const [evidenceName, setEvidenceName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
@@ -156,6 +164,9 @@ export default function RecommendationDetail() {
     setEvidenceName("");
     setEvidenceUrl("");
     setSelectedFile(null);
+    setSelectedFiles([]);
+    setUploadingIdx(-1);
+    setLinkRows([{ name: "", url: "", type: "رابط" }]);
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -216,60 +227,71 @@ export default function RecommendationDetail() {
     });
   };
 
-  // Handle file selection
+  // Handle multi-file selection
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const sizeMB = file.size / (1024 * 1024);
-    if (sizeMB > MAX_FILE_MB) {
-      toast.error(`حجم الملف يتجاوز ${MAX_FILE_MB} ميجابايت`);
-      e.target.value = "";
-      return;
+    const files = Array.from(e.target.files ?? []);
+    const valid: File[] = [];
+    for (const file of files) {
+      if (file.size / 1024 / 1024 > MAX_FILE_MB) {
+        toast.error(`حجم الملف "${file.name}" يتجاوز ${MAX_FILE_MB} ميجابايت`);
+      } else {
+        valid.push(file);
+      }
     }
-    setSelectedFile(file);
-    setEvidenceName(file.name);
-    setEvidenceType(getEvidenceType(file));
+    setSelectedFiles((prev) => [...prev, ...valid]);
+    e.target.value = "";
   };
 
-  // Upload file as base64 to server
-  const handleUploadFile = async () => {
-    if (!selectedFile) { toast.error("يرجى اختيار ملف"); return; }
+  // Upload all selected files sequentially
+  const handleUploadFiles = async () => {
+    if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
     setUploading(true);
-    try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1];
-        await uploadFile.mutateAsync({
-          recommendationId: recId,
-          fileName: selectedFile.name,
-          mimeType: selectedFile.type || "application/octet-stream",
-          base64Data: base64,
-          type: evidenceType === "رابط" ? "أخرى" : evidenceType,
+    let successCount = 0;
+    for (let i = 0; i < selectedFiles.length; i++) {
+      setUploadingIdx(i);
+      const file = selectedFiles[i];
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = async () => {
+            const base64 = (reader.result as string).split(",")[1];
+            await uploadFile.mutateAsync({
+              recommendationId: recId,
+              fileName: file.name,
+              mimeType: file.type || "application/octet-stream",
+              base64Data: base64,
+              type: getEvidenceType(file),
+            });
+            successCount++;
+            resolve();
+          };
+          reader.onerror = () => reject(new Error("فشل قراءة الملف"));
+          reader.readAsDataURL(file);
         });
-        setUploading(false);
-      };
-      reader.onerror = () => {
-        toast.error("فشل قراءة الملف");
-        setUploading(false);
-      };
-      reader.readAsDataURL(selectedFile);
-    } catch {
-      setUploading(false);
+      } catch {
+        toast.error(`فشل رفع الملف: ${file.name}`);
+      }
+    }
+    setUploading(false);
+    setUploadingIdx(-1);
+    if (successCount > 0) {
+      toast.success(`تم رفع ${successCount} ملف${successCount > 1 ? "ات" : ""} بنجاح`);
+      utils.recommendations.byId.invalidate({ id: recId });
+      setSelectedFiles([]);
+      setShowAddEvidence(false);
     }
   };
 
-  // Add link evidence
-  const handleAddLink = () => {
-    if (!evidenceName.trim() || !evidenceUrl.trim()) {
-      toast.error("يرجى إدخال الاسم والرابط");
-      return;
+  // Add all link rows
+  const handleAddLinks = async () => {
+    const valid = linkRows.filter((r) => r.name.trim() && r.url.trim());
+    if (valid.length === 0) { toast.error("يرجى إدخال اسم ورابط واحد على الأقل"); return; }
+    for (const row of valid) {
+      await createEvidence.mutateAsync({ recommendationId: recId, type: row.type, name: row.name, url: row.url });
     }
-    createEvidence.mutate({
-      recommendationId: recId,
-      type: evidenceType,
-      name: evidenceName,
-      url: evidenceUrl,
-    });
+    toast.success(`تمت إضافة ${valid.length} شاهد${valid.length > 1 ? "ات" : ""}`);
+    setLinkRows([{ name: "", url: "", type: "رابط" }]);
+    setShowAddEvidence(false);
   };
 
   const evidenceIcon = (type: string) => {
@@ -463,132 +485,100 @@ export default function RecommendationDetail() {
               <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3">
                 {/* Mode toggle */}
                 <div className="flex gap-2">
-                  <button
-                    onClick={() => setEvidenceMode("file")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-                      evidenceMode === "file"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    )}
-                  >
-                    <Upload size={14} />
-                    رفع ملف
+                  <button onClick={() => setEvidenceMode("file")}
+                    className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
+                      evidenceMode === "file" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-secondary/80")}>
+                    <Upload size={14} />رفع ملفات
                   </button>
-                  <button
-                    onClick={() => setEvidenceMode("link")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-                      evidenceMode === "link"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                    )}
-                  >
-                    <Link2 size={14} />
-                    إضافة رابط
+                  <button onClick={() => setEvidenceMode("link")}
+                    className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
+                      evidenceMode === "link" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-secondary/80")}>
+                    <Link2 size={14} />إضافة روابط
                   </button>
                 </div>
 
                 {evidenceMode === "file" ? (
-                  /* ===== FILE UPLOAD MODE ===== */
+                  /* ===== MULTI-FILE UPLOAD ===== */
                   <div className="space-y-3">
-                    {/* Drop zone */}
                     <div
-                      className="border-2 border-dashed border-primary/30 rounded-xl p-6 text-center cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      className="border-2 border-dashed border-primary/30 rounded-xl p-5 text-center cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-all"
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      <Upload size={28} className="mx-auto mb-2 text-primary/50" />
-                      <p className="text-sm font-medium text-foreground">
-                        اضغط لاختيار ملف
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        PDF، Word، صور (JPG، PNG) — حد أقصى {MAX_FILE_MB} ميجابايت
-                      </p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        className="hidden"
+                      <Upload size={26} className="mx-auto mb-2 text-primary/50" />
+                      <p className="text-sm font-medium">اضغط لاختيار ملف أو أكثر</p>
+                      <p className="text-xs text-muted-foreground mt-1">PDF ، Word ، صور (JPG, PNG) — حد أقصى {MAX_FILE_MB} MB لكل ملف</p>
+                      <input ref={fileInputRef} type="file" className="hidden" multiple
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
-                        onChange={handleFileChange}
-                      />
+                        onChange={handleFileChange} />
                     </div>
 
-                    {/* Selected file preview */}
-                    {selectedFile && (
-                      <div className="flex items-center gap-3 p-3 rounded-xl bg-background border border-border">
-                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                          {evidenceIcon(evidenceType)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{selectedFile.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {evidenceType} · {(selectedFile.size / 1024).toFixed(0)} كيلوبايت
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-                          className="p-1 rounded hover:bg-muted"
-                        >
-                          <X size={14} />
-                        </button>
+                    {/* Files queue */}
+                    {selectedFiles.length > 0 && (
+                      <div className="space-y-1.5">
+                        {selectedFiles.map((f, i) => (
+                          <div key={i} className="flex items-center gap-2 p-2.5 rounded-xl bg-background border border-border">
+                            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                              {evidenceIcon(getEvidenceType(f))}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium truncate">{f.name}</p>
+                              <p className="text-xs text-muted-foreground">{getEvidenceType(f)} · {(f.size/1024).toFixed(0)} KB
+                                {uploadingIdx === i && <span className="text-primary mr-2">جاري الرفع...</span>}
+                              </p>
+                            </div>
+                            <button onClick={() => setSelectedFiles(selectedFiles.filter((_,j)=>j!==i))} className="p-1 rounded hover:bg-muted"><X size={13} /></button>
+                          </div>
+                        ))}
                       </div>
                     )}
 
                     <div className="flex gap-2 justify-end">
                       <Button size="sm" variant="outline" onClick={resetEvidenceForm}>إلغاء</Button>
-                      <Button
-                        size="sm"
-                        onClick={handleUploadFile}
-                        disabled={!selectedFile || uploading || uploadFile.isPending}
-                        className="gap-1.5"
-                      >
-                        {(uploading || uploadFile.isPending) ? (
-                          <><Loader2 size={14} className="animate-spin" />جاري الرفع...</>
-                        ) : (
-                          <><Upload size={14} />رفع الملف</>
-                        )}
+                      <Button size="sm" onClick={handleUploadFiles}
+                        disabled={selectedFiles.length === 0 || uploading} className="gap-1.5">
+                        {uploading
+                          ? <><Loader2 size={14} className="animate-spin" />جاري الرفع ({uploadingIdx+1}/{selectedFiles.length})...</>
+                          : <><Upload size={14} />رفع {selectedFiles.length > 1 ? `${selectedFiles.length} ملفات` : "الملف"}</>}
                       </Button>
                     </div>
                   </div>
                 ) : (
-                  /* ===== LINK MODE ===== */
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-xs">نوع الشاهد</Label>
-                        <Select value={evidenceType} onValueChange={(v) => setEvidenceType(v as any)}>
-                          <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {["رابط", "صورة", "PDF", "Word", "أخرى"].map((t) => (
-                              <SelectItem key={t} value={t}>{t}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                  /* ===== MULTI-LINK MODE ===== */
+                  <div className="space-y-3">
+                    {linkRows.map((row, i) => (
+                      <div key={i} className="p-3 rounded-xl bg-background border border-border/50 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-primary">رابط {i+1}</span>
+                          {linkRows.length > 1 && (
+                            <button onClick={() => setLinkRows(linkRows.filter((_,j)=>j!==i))} className="p-1 rounded hover:bg-destructive/10 text-destructive"><X size={12} /></button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">نوع الشاهد</Label>
+                            <Select value={row.type} onValueChange={(v) => { const u=[...linkRows]; u[i].type=v as any; setLinkRows(u); }}>
+                              <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+                              <SelectContent>{
+                                ["رابط","صورة","PDF","Word","أخرى"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)
+                              }</SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs">الاسم</Label>
+                            <Input value={row.name} onChange={(e)=>{const u=[...linkRows];u[i].name=e.target.value;setLinkRows(u);}} placeholder="اسم الشاهد" className="mt-1 h-8 text-xs" />
+                          </div>
+                        </div>
+                        <Input value={row.url} onChange={(e)=>{const u=[...linkRows];u[i].url=e.target.value;setLinkRows(u);}} placeholder="https://..." dir="ltr" className="h-8 text-xs" />
                       </div>
-                      <div>
-                        <Label className="text-xs">الاسم</Label>
-                        <Input
-                          value={evidenceName}
-                          onChange={(e) => setEvidenceName(e.target.value)}
-                          placeholder="اسم الشاهد"
-                          className="mt-1"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">الرابط</Label>
-                      <Input
-                        value={evidenceUrl}
-                        onChange={(e) => setEvidenceUrl(e.target.value)}
-                        placeholder="https://..."
-                        className="mt-1"
-                        dir="ltr"
-                      />
-                    </div>
+                    ))}
+                    <button onClick={() => setLinkRows([...linkRows, {name:"",url:"",type:"رابط"}])}
+                      className="text-xs text-primary hover:underline flex items-center gap-1">
+                      <Plus size={12} />إضافة رابط آخر
+                    </button>
                     <div className="flex gap-2 justify-end">
                       <Button size="sm" variant="outline" onClick={resetEvidenceForm}>إلغاء</Button>
-                      <Button size="sm" onClick={handleAddLink} disabled={createEvidence.isPending}>
-                        إضافة
+                      <Button size="sm" onClick={handleAddLinks} disabled={createEvidence.isPending} className="gap-1">
+                        <Plus size={13} />إضافة {linkRows.filter(r=>r.name&&r.url).length > 1 ? `${linkRows.filter(r=>r.name&&r.url).length} روابط` : "الرابط"}
                       </Button>
                     </div>
                   </div>
