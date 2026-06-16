@@ -146,6 +146,8 @@ export default function RecommendationDetail() {
   // Multiple files queue
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadingIdx, setUploadingIdx] = useState<number>(-1);
+  const [uploadProgress, setUploadProgress] = useState<number>(0); // 0-100 per file
+  const [fileReadProgress, setFileReadProgress] = useState<number>(0); // reading phase
   // Multiple links queue
   interface LinkRow { name: string; url: string; type: "صورة" | "PDF" | "Word" | "رابط" | "أخرى"; }
   const [linkRows, setLinkRows] = useState<LinkRow[]>([{ name: "", url: "", type: "رابط" }]);
@@ -166,6 +168,8 @@ export default function RecommendationDetail() {
     setSelectedFile(null);
     setSelectedFiles([]);
     setUploadingIdx(-1);
+    setUploadProgress(0);
+    setFileReadProgress(0);
     setLinkRows([{ name: "", url: "", type: "رابط" }]);
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -242,38 +246,68 @@ export default function RecommendationDetail() {
     e.target.value = "";
   };
 
-  // Upload all selected files sequentially
+  // Upload all selected files sequentially with progress
   const handleUploadFiles = async () => {
     if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
     setUploading(true);
+    setUploadProgress(0);
+    setFileReadProgress(0);
     let successCount = 0;
     for (let i = 0; i < selectedFiles.length; i++) {
       setUploadingIdx(i);
+      setUploadProgress(0);
+      setFileReadProgress(0);
       const file = selectedFiles[i];
       try {
         await new Promise<void>((resolve, reject) => {
           const reader = new FileReader();
+          // Track reading progress
+          reader.onprogress = (e) => {
+            if (e.lengthComputable) {
+              setFileReadProgress(Math.round((e.loaded / e.total) * 40)); // reading = 0-40%
+            }
+          };
           reader.onload = async () => {
+            setFileReadProgress(40);
+            setUploadProgress(40);
             const base64 = (reader.result as string).split(",")[1];
-            await uploadFile.mutateAsync({
-              recommendationId: recId,
-              fileName: file.name,
-              mimeType: file.type || "application/octet-stream",
-              base64Data: base64,
-              type: getEvidenceType(file),
-            });
-            successCount++;
-            resolve();
+            // Simulate upload progress (40% -> 95%) since fetch doesn't expose upload progress
+            const progressInterval = setInterval(() => {
+              setUploadProgress((prev) => {
+                if (prev >= 90) { clearInterval(progressInterval); return prev; }
+                return prev + Math.random() * 8;
+              });
+            }, 300);
+            try {
+              await uploadFile.mutateAsync({
+                recommendationId: recId,
+                fileName: file.name,
+                mimeType: file.type || "application/octet-stream",
+                base64Data: base64,
+                type: getEvidenceType(file),
+              });
+              clearInterval(progressInterval);
+              setUploadProgress(100);
+              successCount++;
+              await new Promise(r => setTimeout(r, 400)); // brief pause to show 100%
+              resolve();
+            } catch (err) {
+              clearInterval(progressInterval);
+              reject(err);
+            }
           };
           reader.onerror = () => reject(new Error("فشل قراءة الملف"));
           reader.readAsDataURL(file);
         });
       } catch {
         toast.error(`فشل رفع الملف: ${file.name}`);
+        setUploadProgress(0);
       }
     }
     setUploading(false);
     setUploadingIdx(-1);
+    setUploadProgress(0);
+    setFileReadProgress(0);
     if (successCount > 0) {
       toast.success(`تم رفع ${successCount} ملف${successCount > 1 ? "ات" : ""} بنجاح`);
       utils.recommendations.byId.invalidate({ id: recId });
@@ -515,29 +549,89 @@ export default function RecommendationDetail() {
                     {/* Files queue */}
                     {selectedFiles.length > 0 && (
                       <div className="space-y-1.5">
-                        {selectedFiles.map((f, i) => (
-                          <div key={i} className="flex items-center gap-2 p-2.5 rounded-xl bg-background border border-border">
-                            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                              {evidenceIcon(getEvidenceType(f))}
+                        {selectedFiles.map((f, i) => {
+                          const isCurrentlyUploading = uploading && uploadingIdx === i;
+                          const isDone = uploading && uploadingIdx > i;
+                          return (
+                            <div key={i} className="rounded-xl bg-background border border-border overflow-hidden">
+                              <div className="flex items-center gap-2 p-2.5">
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                                  isDone ? "bg-green-100" : isCurrentlyUploading ? "bg-primary/20" : "bg-primary/10"
+                                }`}>
+                                  {isDone
+                                    ? <CheckCircle2 size={14} className="text-green-600" />
+                                    : isCurrentlyUploading
+                                    ? <Loader2 size={14} className="text-primary animate-spin" />
+                                    : evidenceIcon(getEvidenceType(f))}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-medium truncate">{f.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {getEvidenceType(f)} · {(f.size/1024).toFixed(0)} KB
+                                    {isCurrentlyUploading && (
+                                      <span className="text-primary font-medium mr-2">
+                                        {Math.round(uploadProgress)}%
+                                      </span>
+                                    )}
+                                    {isDone && <span className="text-green-600 font-medium mr-2">✓ تم</span>}
+                                  </p>
+                                </div>
+                                {!uploading && (
+                                  <button onClick={() => setSelectedFiles(selectedFiles.filter((_,j)=>j!==i))} className="p-1 rounded hover:bg-muted">
+                                    <X size={13} />
+                                  </button>
+                                )}
+                              </div>
+                              {/* Progress bar per file */}
+                              {isCurrentlyUploading && (
+                                <div className="h-1.5 bg-muted">
+                                  <div
+                                    className="h-full bg-primary transition-all duration-300 ease-out rounded-full"
+                                    style={{ width: `${Math.min(uploadProgress, 100)}%` }}
+                                  />
+                                </div>
+                              )}
+                              {isDone && <div className="h-1.5 bg-green-500" />}
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-medium truncate">{f.name}</p>
-                              <p className="text-xs text-muted-foreground">{getEvidenceType(f)} · {(f.size/1024).toFixed(0)} KB
-                                {uploadingIdx === i && <span className="text-primary mr-2">جاري الرفع...</span>}
-                              </p>
-                            </div>
-                            <button onClick={() => setSelectedFiles(selectedFiles.filter((_,j)=>j!==i))} className="p-1 rounded hover:bg-muted"><X size={13} /></button>
-                          </div>
-                        ))}
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Overall progress when uploading multiple files */}
+                    {uploading && selectedFiles.length > 1 && (
+                      <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-primary">
+                            رفع الملف {uploadingIdx + 1} من {selectedFiles.length}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {Math.round(((uploadingIdx) / selectedFiles.length) * 100 + (uploadProgress / selectedFiles.length))}%
+                          </span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all duration-300 ease-out rounded-full"
+                            style={{
+                              width: `${Math.min(
+                                ((uploadingIdx) / selectedFiles.length) * 100 + (uploadProgress / selectedFiles.length),
+                                100
+                              )}%`
+                            }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {selectedFiles[uploadingIdx]?.name}
+                        </p>
                       </div>
                     )}
 
                     <div className="flex gap-2 justify-end">
-                      <Button size="sm" variant="outline" onClick={resetEvidenceForm}>إلغاء</Button>
+                      <Button size="sm" variant="outline" onClick={resetEvidenceForm} disabled={uploading}>إلغاء</Button>
                       <Button size="sm" onClick={handleUploadFiles}
                         disabled={selectedFiles.length === 0 || uploading} className="gap-1.5">
                         {uploading
-                          ? <><Loader2 size={14} className="animate-spin" />جاري الرفع ({uploadingIdx+1}/{selectedFiles.length})...</>
+                          ? <><Loader2 size={14} className="animate-spin" />جاري الرفع... {Math.round(uploadProgress)}%</>
                           : <><Upload size={14} />رفع {selectedFiles.length > 1 ? `${selectedFiles.length} ملفات` : "الملف"}</>}
                       </Button>
                     </div>
