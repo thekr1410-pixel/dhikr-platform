@@ -438,15 +438,56 @@ export const appRouter = router({
     list: publicProcedure
       .input(z.object({ status: z.string().optional(), assignee: z.string().optional() }).optional())
       .query(async ({ input }) => {
+        // 1. Manual tasks
         const taskList = await getTasks(input);
-        // Attach evidences to each task
         const withEvidences = await Promise.all(
           taskList.map(async (t) => ({
             ...t,
+            source: "task" as const,
             evidences: await getTaskEvidences(t.id),
           }))
         );
-        return withEvidences;
+
+        // 2. Recommendations — mapped as tasks
+        // Map recommendation statuses to task statuses for filtering
+        const recStatusToTaskStatus = (s: string) => {
+          if (s === "منجزة") return "تم الإنجاز";
+          if (s === "جاري التنفيذ") return "جاري التنفيذ";
+          if (s === "ملغاة") return "ملغاة";
+          return "لم يتم"; // لم يبدأ / متأخرة / في الانتظار
+        };
+
+        const allRecs = await getRecommendations();
+        const recsMapped = await Promise.all(
+          allRecs
+            .filter((r) => {
+              const mappedStatus = recStatusToTaskStatus(r.status);
+              if (input?.status && mappedStatus !== input.status) return false;
+              return true;
+            })
+            .map(async (r) => ({
+              id: -r.id, // negative id to distinguish from manual tasks
+              title: r.title,
+              description: r.description,
+              assignee: "أخرى" as const,
+              assigneeOther: r.assignee ?? "غير محدد",
+              status: recStatusToTaskStatus(r.status) as "تم الإنجاز" | "لم يتم" | "جاري التنفيذ" | "ملغاة",
+              recommendationId: r.id,
+              dueDate: r.dueDate,
+              createdBy: r.createdBy,
+              createdAt: r.createdAt,
+              updatedAt: r.updatedAt,
+              source: "recommendation" as const,
+              recOriginalStatus: r.status,
+              evidences: await getEvidencesByRecommendation(r.id),
+            }))
+        );
+
+        // Merge: manual tasks first, then recommendations
+        const merged = [...withEvidences, ...recsMapped];
+        // Sort by createdAt desc
+        merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return merged;
       }),
     create: protectedProcedure
       .input(z.object({
