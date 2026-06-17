@@ -84,6 +84,7 @@ export default function MeetingDetail() {
   const [editingTopicId, setEditingTopicId] = useState<number | null>(null);
   const [editTopicTitle, setEditTopicTitle] = useState("");
   const [editTopicDesc, setEditTopicDesc] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -110,8 +111,6 @@ export default function MeetingDetail() {
 
   const { meeting, attendance, agenda, recommendations } = data;
   const presentCount = attendance.filter((a) => a.status === "حاضر").length;
-
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   const minutesData = () => ({ meeting, attendance, agenda, recommendations });
 
