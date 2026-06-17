@@ -10,12 +10,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
-  ArrowLeft, BookOpen, Calendar, CheckCircle2, ClipboardList,
+  ArrowLeft, BookOpen, Calendar, CheckCircle2, ChevronDown, ClipboardList,
   Clock, Download, Edit, FileText, Plus, Save, Sparkles, Trash2, User, Users, X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
+import { exportToPDF, exportToWord } from "@/lib/exportMinutes";
 
 const statusColors: Record<string, string> = {
   "حاضر": "bg-green-100 text-green-700",
@@ -110,39 +111,30 @@ export default function MeetingDetail() {
   const { meeting, attendance, agenda, recommendations } = data;
   const presentCount = attendance.filter((a) => a.status === "حاضر").length;
 
-  // ===== PDF EXPORT =====
-  const handleExportPDF = () => {
-    const lines: string[] = [];
-    lines.push(`محضر اجتماع: ${meeting.title}`);
-    lines.push(`التاريخ: ${new Date(meeting.date).toLocaleDateString("ar-SA", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}`);
-    if (meeting.startTime) lines.push(`الوقت: ${meeting.startTime}${meeting.endTime ? ` - ${meeting.endTime}` : ""}`);
-    if (meeting.secretary) lines.push(`المقرر: ${meeting.secretary}`);
-    lines.push(`النوع: ${meeting.type}`);
-    lines.push("");
-    lines.push("الحضور:");
-    attendance.forEach((a) => lines.push(`  • ${a.memberName} — ${a.status}`));
-    lines.push("");
-    lines.push("محاور الاجتماع:");
-    agenda.forEach((item, i) => lines.push(`  ${i + 1}. ${item.title}${item.description ? ` — ${item.description}` : ""}`));
-    lines.push("");
-    lines.push("التوصيات:");
-    recommendations.forEach((r, i) => {
-      lines.push(`  ${i + 1}. ${r.title}`);
-      if (r.assignee) lines.push(`     المسؤول: ${r.assignee}`);
-      if (r.dueDate) lines.push(`     الاستحقاق: ${new Date(r.dueDate).toLocaleDateString("ar-SA")}`);
-      lines.push(`     الحالة: ${r.status}`);
-    });
-    if (meeting.summary) { lines.push(""); lines.push("ملخص الاجتماع:"); lines.push(meeting.summary); }
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
-    const content = lines.join("\n");
-    const blob = new Blob(["\uFEFF" + content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `محضر-${meeting.title}-${new Date(meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("تم تصدير المحضر");
+  const minutesData = () => ({ meeting, attendance, agenda, recommendations });
+
+  const handleExportPDF = async () => {
+    setExportMenuOpen(false);
+    toast.info("جاري توليد ملف PDF...");
+    try {
+      await exportToPDF(minutesData());
+      toast.success("تم تصدير المحضر بصيغة PDF");
+    } catch (e) {
+      toast.error("فشل تصدير PDF");
+    }
+  };
+
+  const handleExportWord = async () => {
+    setExportMenuOpen(false);
+    toast.info("جاري توليد ملف Word...");
+    try {
+      await exportToWord(minutesData());
+      toast.success("تم تصدير المحضر بصيغة Word");
+    } catch (e) {
+      toast.error("فشل تصدير Word");
+    }
   };
 
   return (
@@ -155,9 +147,34 @@ export default function MeetingDetail() {
             <div className="flex items-start justify-between gap-2">
               <h1 className="text-xl font-bold">{meeting.title}</h1>
               {isAuthenticated && (
-                <Button size="sm" variant="outline" onClick={handleExportPDF} className="gap-1.5 shrink-0">
-                  <Download size={14} />تصدير المحضر
-                </Button>
+                <div className="relative shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setExportMenuOpen(!exportMenuOpen)}
+                    className="gap-1.5"
+                  >
+                    <Download size={14} />تصدير المحضر <ChevronDown size={12} />
+                  </Button>
+                  {exportMenuOpen && (
+                    <div className="absolute left-0 top-full mt-1 w-44 glass rounded-xl shadow-xl border border-border/50 overflow-hidden z-50">
+                      <button
+                        onClick={handleExportPDF}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right"
+                      >
+                        <FileText size={14} className="text-red-500" />
+                        تصدير PDF
+                      </button>
+                      <button
+                        onClick={handleExportWord}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right border-t border-border/30"
+                      >
+                        <FileText size={14} className="text-blue-500" />
+                        تصدير Word
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
