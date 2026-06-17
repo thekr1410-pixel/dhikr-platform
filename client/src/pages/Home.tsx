@@ -25,18 +25,23 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 function StatCard({
-  label, value, icon: Icon, color, sub,
-}: { label: string; value: number | string; icon: React.ElementType; color: string; sub?: string; }) {
+  label, value, icon: Icon, from, to, accent, sub,
+}: { label: string; value: number | string; icon: React.ElementType; from: string; to: string; accent: string; sub?: string; }) {
   return (
-    <div className={cn("stat-card glass", color)}>
-      <div className="flex items-start justify-between">
+    <div
+      className="relative rounded-2xl p-5 overflow-hidden transition-all duration-200 hover:shadow-xl hover:-translate-y-1 cursor-default"
+      style={{ background: `linear-gradient(135deg, ${from} 0%, ${to} 100%)` }}
+    >
+      {/* Glow */}
+      <div className="absolute -bottom-6 -left-6 w-24 h-24 rounded-full opacity-25 blur-2xl" style={{ background: accent }} />
+      <div className="flex items-start justify-between relative z-10">
         <div>
-          <p className="text-sm text-muted-foreground font-medium mb-1">{label}</p>
-          <p className="text-3xl font-bold text-foreground">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
+          <p className="text-xs font-bold mb-2 uppercase tracking-widest text-white/70">{label}</p>
+          <p className="text-4xl font-black text-white leading-none">{value}</p>
+          {sub && <p className="text-xs mt-1.5 text-white/60">{sub}</p>}
         </div>
-        <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center">
-          <Icon size={22} className="text-primary" />
+        <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.15)" }}>
+          <Icon size={22} color="white" />
         </div>
       </div>
     </div>
@@ -131,22 +136,16 @@ export default function Home() {
           <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
             <BarChart3 size={20} className="text-primary" />لوحة المؤشرات
           </h2>
-          {statsLoading ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard label="الاجتماعات" value={stats?.totalMeetings ?? 0} icon={BookOpen} color="border border-primary/30" />
-              <StatCard label="التوصيات" value={stats?.totalRecommendations ?? 0} icon={FileText} color="border border-blue-500/30" />
-              <StatCard label="المنجزة" value={stats?.doneRecommendations ?? 0} icon={CheckCircle2} color="border border-green-500/30" />
-              <StatCard label="جاري التنفيذ" value={stats?.inProgressRecommendations ?? 0} icon={Clock} color="border border-yellow-500/30" />
-              <StatCard label="المتأخرة" value={stats?.lateRecommendations ?? 0} icon={AlertCircle} color="border border-red-500/30" />
-              <StatCard label="في الانتظار" value={stats?.waitingRecommendations ?? 0} icon={Hourglass} color="border border-purple-500/30" />
-              <StatCard label="الملغاة" value={stats?.cancelledRecommendations ?? 0} icon={XCircle} color="border border-gray-400/30" />
-              <StatCard label="الشواهد" value={stats?.totalEvidences ?? 0} icon={Award} color="border border-teal-500/30" />
-            </div>
-          )}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <StatCard label="الاجتماعات"   value={statsLoading ? "-" : (stats?.totalMeetings ?? 0)}             icon={BookOpen}    from="#334155" to="#0f172a" accent="#94a3b8" />
+            <StatCard label="التوصيات"   value={statsLoading ? "-" : (stats?.totalRecommendations ?? 0)}      icon={FileText}    from="#2563eb" to="#1e3a8a" accent="#93c5fd" />
+            <StatCard label="المنجزة"    value={statsLoading ? "-" : (stats?.doneRecommendations ?? 0)}       icon={CheckCircle2} from="#059669" to="#064e3b" accent="#6ee7b7" />
+            <StatCard label="جاري التنفيذ" value={statsLoading ? "-" : (stats?.inProgressRecommendations ?? 0)} icon={Clock}       from="#d97706" to="#92400e" accent="#fcd34d" />
+            <StatCard label="المتأخرة"   value={statsLoading ? "-" : (stats?.lateRecommendations ?? 0)}      icon={AlertCircle}  from="#dc2626" to="#7f1d1d" accent="#fca5a5" />
+            <StatCard label="في الانتظار" value={statsLoading ? "-" : (stats?.waitingRecommendations ?? 0)}   icon={Hourglass}   from="#7c3aed" to="#3b0764" accent="#c4b5fd" />
+            <StatCard label="الملغاة"    value={statsLoading ? "-" : (stats?.cancelledRecommendations ?? 0)} icon={XCircle}     from="#6b7280" to="#1f2937" accent="#e2e8f0" />
+            <StatCard label="الشواهد"    value={statsLoading ? "-" : (stats?.totalEvidences ?? 0)}           icon={Award}       from="#0d9488" to="#134e4a" accent="#99f6e4" />
+          </div>
 
           {!statsLoading && stats && (
             <div className="mt-4 glass rounded-2xl p-5">
