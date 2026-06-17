@@ -2,7 +2,6 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle,
-  Archive,
   Award,
   BarChart3,
   BookOpen,
@@ -13,6 +12,7 @@ import {
   Hourglass,
   Lightbulb,
   Plus,
+  Sparkles,
   TrendingUp,
   XCircle,
 } from "lucide-react";
@@ -43,11 +43,65 @@ function StatCard({
   );
 }
 
+// Same achievement card as Tasks page
+function AchievementCard({ item, isRec }: { item: any; isRec: boolean }) {
+  return (
+    <div className={cn(
+      "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer",
+      isRec
+        ? "bg-gradient-to-br from-blue-50 to-blue-100/60 border border-blue-200"
+        : "bg-gradient-to-br from-green-50 to-emerald-100/60 border border-green-200"
+    )}>
+      {/* Decorative circle */}
+      <div className={cn("absolute -top-4 -left-4 w-16 h-16 rounded-full opacity-20", isRec ? "bg-blue-400" : "bg-green-400")} />
+
+      {/* Icon + badge */}
+      <div className="flex items-start justify-between">
+        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center", isRec ? "bg-blue-100" : "bg-green-100")}>
+          {isRec
+            ? <FileText size={16} className="text-blue-600" />
+            : <CheckCircle2 size={16} className="text-green-600" />
+          }
+        </div>
+        <span className={cn("text-xs px-2 py-0.5 rounded-full font-semibold", isRec ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700")}>
+          {isRec ? "توصية" : "مهمة"}
+        </span>
+      </div>
+
+      {/* Title */}
+      {isRec ? (
+        <Link href={`/recommendations/${item.recommendationId}`}>
+          <a className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
+            {item.title}
+          </a>
+        </Link>
+      ) : (
+        <Link href="/tasks">
+          <a className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
+            {item.title}
+          </a>
+        </Link>
+      )}
+
+      {/* Assignee */}
+      <div className="flex flex-col gap-0.5 mt-auto">
+        <span className="text-xs text-muted-foreground truncate">
+          {item.assignee === "أخرى" ? (item.assigneeOther || "غير محدد") : item.assignee}
+        </span>
+      </div>
+
+      <Sparkles size={12} className={cn("absolute bottom-3 left-3 opacity-30", isRec ? "text-blue-500" : "text-green-500")} />
+    </div>
+  );
+}
+
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const { data: stats, isLoading: statsLoading } = trpc.dashboard.stats.useQuery();
-  const { data: achievements, isLoading: achievementsLoading } = trpc.achievements.all.useQuery();
-  const { data: meetings, isLoading: meetingsLoading } = trpc.meetings.list.useQuery({ limit: 5 });
+  // Use tasks.list to get achievements (same source as Tasks page)
+  const { data: allTaskItems, isLoading: tasksLoading } = trpc.tasks.list.useQuery({});
+
+  const doneItems = allTaskItems?.filter((t: any) => t.status === "تم الإنجاز") ?? [];
 
   return (
     <DhikrLayout>
@@ -56,11 +110,7 @@ export default function Home() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-4 mb-2">
-              <img
-                src="/manus-storage/dhikr-platform-logo_38b47890.webp"
-                alt="مدوّنة ذِكر"
-                className="h-24 w-auto object-contain"
-              />
+              <img src="/manus-storage/dhikr-platform-logo_38b47890.webp" alt="مدوّنة ذِكر" className="h-24 w-auto object-contain" />
             </div>
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">
               <span className="text-primary">مدوّنة ذِكر</span> — إدارة الاجتماعات
@@ -143,136 +193,56 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Bottom grid: Achievements + Latest Meetings */}
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* لوحة المنجزات */}
-          <section>
-            <Card className="glass border-border/50 h-full">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Award size={18} className="text-primary" />
-                  لوحة المنجزات
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {achievementsLoading ? (
-                  <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-xl" />)}</div>
-                ) : (
-                  <>
-                    {/* Completed Tasks */}
-                    {achievements?.tasks && achievements.tasks.length > 0 && (
-                      <div className="mb-3">
-                        <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1">
-                          <CheckSquare size={11} />مهام منجزة
-                        </p>
-                        <div className="space-y-1.5">
-                          {achievements.tasks.map((task) => (
-                            <Link key={task.id} href="/tasks">
-                              <a className="flex items-center gap-2 p-2.5 rounded-xl hover:bg-primary/5 transition-colors group">
-                                <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                                  <CheckCircle2 size={14} className="text-green-600" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate group-hover:text-primary">{task.title}</p>
-                                  <p className="text-xs text-muted-foreground">{task.assignee === "أخرى" ? task.assigneeOther : task.assignee}</p>
-                                </div>
-                              </a>
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+        {/* Achievements Board — same cards as Tasks page */}
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <Award size={20} className="text-primary" />
+              لوحة المنجزات
+              {doneItems.length > 0 && (
+                <span className="text-xs font-normal text-muted-foreground bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                  {doneItems.length} منجز
+                </span>
+              )}
+            </h2>
+            <Link href="/tasks?tab=done">
+              <a className="text-xs text-primary hover:underline flex items-center gap-1">
+                <CheckSquare size={12} />
+                عرض الكل في مهام ذِكر
+              </a>
+            </Link>
+          </div>
 
-                    {/* Completed Recommendations */}
-                    {achievements?.recommendations && achievements.recommendations.length > 0 && (
-                      <div>
-                        <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center gap-1">
-                          <FileText size={11} />توصيات منجزة
-                        </p>
-                        <div className="space-y-1.5">
-                          {achievements.recommendations.map((rec) => (
-                            <Link key={rec.id} href={`/recommendations/${rec.id}`}>
-                              <a className="flex items-center gap-2 p-2.5 rounded-xl hover:bg-primary/5 transition-colors group">
-                                <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                                  <CheckCircle2 size={14} className="text-green-600" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate group-hover:text-primary">{rec.title}</p>
-                                  {rec.assignee && <p className="text-xs text-muted-foreground">{rec.assignee}</p>}
-                                </div>
-                              </a>
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {(!achievements?.tasks?.length && !achievements?.recommendations?.length) && (
-                      <div className="text-center py-8 text-muted-foreground">
-                        <Award size={40} className="mx-auto mb-2 opacity-30" />
-                        <p className="text-sm">لا توجد إنجازات بعد</p>
-                        <p className="text-xs mt-1">أنجز مهمة أو توصية لتظهر هنا</p>
-                      </div>
-                    )}
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* آخر الاجتماعات */}
-          <section>
-            <Card className="glass border-border/50 h-full">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <BookOpen size={18} className="text-primary" />آخر الاجتماعات
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {meetingsLoading ? (
-                  <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
-                ) : meetings && meetings.length > 0 ? (
-                  <div className="space-y-2">
-                    {meetings.map((meeting) => (
-                      <Link key={meeting.id} href={`/meetings/${meeting.id}`}>
-                        <a className="flex items-start gap-3 p-3 rounded-xl hover:bg-primary/5 transition-colors group">
-                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                            <BookOpen size={14} className="text-primary" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">{meeting.title}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              {new Date(meeting.date).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}
-                              {" · "}
-                              <span className={cn("font-medium",
-                                meeting.status === "منتهٍ" && "text-green-600",
-                                meeting.status === "جارٍ" && "text-yellow-600",
-                                meeting.status === "مجدول" && "text-blue-600"
-                              )}>{meeting.status}</span>
-                            </p>
-                          </div>
-                        </a>
-                      </Link>
-                    ))}
-                    <Link href="/meetings">
-                      <a className="text-xs text-primary hover:underline block text-center mt-2">عرض جميع الاجتماعات</a>
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <BookOpen size={40} className="mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">لا توجد اجتماعات بعد</p>
-                    {isAuthenticated && (
-                      <Link href="/meetings/new">
-                        <Button size="sm" className="mt-3 gap-1"><Plus size={14} />إنشاء اجتماع</Button>
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-        </div>
+          {tasksLoading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}
+            </div>
+          ) : doneItems.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 animate-stagger">
+              {doneItems.slice(0, 10).map((item: any) => (
+                <AchievementCard
+                  key={item.source === "recommendation" ? `rec-${item.recommendationId}` : `task-${item.id}`}
+                  item={item}
+                  isRec={item.source === "recommendation"}
+                />
+              ))}
+              {doneItems.length > 10 && (
+                <Link href="/tasks">
+                  <a className="rounded-2xl border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-2 p-4 text-muted-foreground hover:text-primary hover:border-primary/40 transition-all min-h-[140px]">
+                    <Plus size={20} />
+                    <span className="text-xs font-medium">+{doneItems.length - 10} أخرى</span>
+                  </a>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground glass rounded-2xl">
+              <Award size={44} className="mx-auto mb-3 opacity-25" />
+              <p className="font-medium">لا توجد إنجازات بعد</p>
+              <p className="text-sm mt-1">أنجز مهمة أو توصية لتظهر هنا</p>
+            </div>
+          )}
+        </section>
       </div>
     </DhikrLayout>
   );
