@@ -40,13 +40,30 @@ const statusColor: Record<string, string> = {
   "ملغاة": "#6b7280",
 };
 
+// Convert image URL to base64 dataURL to avoid CORS/canvas tainting
+async function imageToDataURL(url: string): Promise<string> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return "";
+    const blob = await res.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return "";
+  }
+}
+
 // Build the HTML string for the minutes
-function buildMinutesHTML(data: MinutesData): string {
+function buildMinutesHTML(data: MinutesData, logoDataURL: string, jamiaDataURL: string): string {
   const { meeting, attendance, agenda, recommendations } = data;
   const presentCount = attendance.filter(a => a.status === "حاضر").length;
 
-  const logoUrl = "/manus-storage/dhikr-platform-logo_38b47890.webp";
-  const jamiaUrl = "/manus-storage/dhikr-logo_8a42e3e4.webp";
+  const logoUrl = logoDataURL || "";
+  const jamiaUrl = jamiaDataURL || "";
 
   const attendanceRows = attendance.map(a => `
     <tr>
@@ -168,7 +185,12 @@ function buildMinutesHTML(data: MinutesData): string {
 
 // ─── PDF export via HTML→Canvas→PDF ─────────────────────────────────────────
 export async function exportToPDF(data: MinutesData) {
-  const html = buildMinutesHTML(data);
+  // Pre-load images as base64 to avoid CORS issues
+  const [logoDataURL, jamiaDataURL] = await Promise.all([
+    imageToDataURL("/manus-storage/dhikr-platform-logo_38b47890.webp"),
+    imageToDataURL("/manus-storage/dhikr-logo_8a42e3e4.webp"),
+  ]);
+  const html = buildMinutesHTML(data, logoDataURL, jamiaDataURL);
 
   // Mount hidden container
   const container = document.createElement("div");
@@ -178,16 +200,11 @@ export async function exportToPDF(data: MinutesData) {
 
   const el = container.querySelector("#minutes-print") as HTMLElement;
 
-  // Wait for images to load
-  const images = el.querySelectorAll("img");
-  await Promise.all(Array.from(images).map(img =>
-    img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })
-  ));
-
+  // Images are already base64 dataURLs — no CORS issue
   const canvas = await html2canvas(el, {
     scale: 2,
-    useCORS: true,
-    allowTaint: true,
+    useCORS: false,
+    allowTaint: false,
     backgroundColor: "#ffffff",
     logging: false,
   });

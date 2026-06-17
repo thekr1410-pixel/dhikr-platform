@@ -120,8 +120,9 @@ export default function MeetingDetail() {
     try {
       await exportToPDF(minutesData());
       toast.success("تم تصدير المحضر بصيغة PDF");
-    } catch (e) {
-      toast.error("فشل تصدير PDF");
+    } catch (e: any) {
+      console.error("[PDF Export Error]", e);
+      toast.error("فشل تصدير PDF: " + (e?.message ?? "خطأ غير متوقع"));
     }
   };
 
@@ -131,8 +132,9 @@ export default function MeetingDetail() {
     try {
       await exportToWord(minutesData());
       toast.success("تم تصدير المحضر بصيغة Word");
-    } catch (e) {
-      toast.error("فشل تصدير Word");
+    } catch (e: any) {
+      console.error("[Word Export Error]", e);
+      toast.error("فشل تصدير Word: " + (e?.message ?? "خطأ غير متوقع"));
     }
   };
 
