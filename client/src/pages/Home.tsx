@@ -112,20 +112,30 @@ export default function Home() {
     <DhikrLayout>
       <div className="space-y-8 animate-stagger">
         {/* Header */}
-        <div className="flex flex-col items-center text-center gap-3 py-2">
-          <img
-            src="/manus-storage/dhikr-platform-logo_38b47890.webp"
-            alt="مدوّنة ذِكر"
-            className="h-40 md:h-48 w-auto object-contain"
-          />
-          <p className="text-muted-foreground text-base md:text-lg font-medium max-w-2xl">
-            منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
-          </p>
+        <div className="relative">
+          {/* Action buttons — top left */}
           {isAuthenticated && (
-            <Link href="/meetings/new">
-              <Button className="gap-2 shadow-md mt-1"><Plus size={18} />اجتماع جديد</Button>
-            </Link>
+            <div className="absolute top-0 left-0 flex flex-col gap-2 z-10">
+              <Link href="/meetings/new">
+                <Button className="gap-2 shadow-md w-full"><Plus size={18} />اجتماع جديد</Button>
+              </Link>
+              <Link href="/tasks">
+                <Button variant="outline" className="gap-2 shadow-sm w-full bg-background/70"><Plus size={18} />مهمة جديدة</Button>
+              </Link>
+            </div>
           )}
+
+          {/* Giant centered logo */}
+          <div className="flex flex-col items-center text-center gap-5 py-8">
+            <img
+              src="/manus-storage/dhikr-platform-logo_38b47890.webp"
+              alt="مدوّنة ذِكر"
+              className="h-80 md:h-[26rem] lg:h-[32rem] w-auto object-contain drop-shadow-md"
+            />
+            <p className="text-foreground/80 text-xl md:text-2xl font-semibold max-w-3xl leading-relaxed -mt-4">
+              منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
+            </p>
+          </div>
         </div>
 
         {/* Stats Grid */}
