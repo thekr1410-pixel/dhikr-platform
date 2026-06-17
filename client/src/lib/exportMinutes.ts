@@ -1,10 +1,6 @@
 import jsPDF from "jspdf";
-import {
-  Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-  WidthType, AlignmentType, BorderStyle, HeadingLevel, ImageRun,
-} from "docx";
+import html2canvas from "html2canvas";
 
-// ─── shared data shape ───────────────────────────────────────────────────────
 export interface MinutesData {
   meeting: {
     title: string;
@@ -26,230 +22,265 @@ export interface MinutesData {
   }[];
 }
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
 function fmtDate(d: Date | string) {
   return new Date(d).toLocaleDateString("ar-SA", {
     weekday: "long", year: "numeric", month: "long", day: "numeric",
   });
 }
 
-// Fetch image as base64 ArrayBuffer
-async function fetchImageAsBuffer(url: string): Promise<ArrayBuffer | null> {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return await res.arrayBuffer();
-  } catch {
-    return null;
-  }
-}
+const statusColor: Record<string, string> = {
+  "حاضر": "#16a34a",
+  "معتذر": "#d97706",
+  "غائب": "#dc2626",
+  "منجزة": "#16a34a",
+  "جاري التنفيذ": "#2563eb",
+  "لم يبدأ": "#6b7280",
+  "متأخرة": "#dc2626",
+  "في الانتظار": "#7c3aed",
+  "ملغاة": "#6b7280",
+};
 
-// ─── PDF export ──────────────────────────────────────────────────────────────
-export async function exportToPDF(data: MinutesData) {
+// Build the HTML string for the minutes
+function buildMinutesHTML(data: MinutesData): string {
   const { meeting, attendance, agenda, recommendations } = data;
+  const presentCount = attendance.filter(a => a.status === "حاضر").length;
 
-  // Use landscape A4 for more width
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-  const margin = 20;
-  let y = margin;
-
-  // ── Header background ──
-  doc.setFillColor(15, 80, 60); // dark teal
-  doc.rect(0, 0, pageW, 42, "F");
-
-  // ── Logos ──
   const logoUrl = "/manus-storage/dhikr-platform-logo_38b47890.webp";
   const jamiaUrl = "/manus-storage/dhikr-logo_8a42e3e4.webp";
 
-  const [logoBuf, jamiaBuf] = await Promise.all([
-    fetchImageAsBuffer(logoUrl),
-    fetchImageAsBuffer(jamiaUrl),
-  ]);
+  const attendanceRows = attendance.map(a => `
+    <tr>
+      <td style="padding:6px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${a.memberName}</td>
+      <td style="padding:6px 12px;border-bottom:1px solid #e5e7eb;text-align:center;">
+        <span style="color:${statusColor[a.status] ?? "#374151"};font-weight:600;">${a.status}</span>
+      </td>
+    </tr>
+  `).join("");
 
-  if (logoBuf) {
-    try {
-      doc.addImage(new Uint8Array(logoBuf), "WEBP", pageW - 48, 4, 34, 34);
-    } catch { /* skip if format unsupported */ }
-  }
-  if (jamiaBuf) {
-    try {
-      doc.addImage(new Uint8Array(jamiaBuf), "WEBP", 14, 4, 34, 34);
-    } catch { /* skip */ }
-  }
+  const agendaItems = agenda.map((item, i) => `
+    <div style="margin-bottom:10px;padding:10px 14px;background:#f9fafb;border-radius:8px;border-right:3px solid #0f503c;">
+      <div style="font-weight:700;color:#0f503c;">${i + 1}. ${item.title}</div>
+      ${item.description ? `<div style="color:#6b7280;font-size:13px;margin-top:4px;">${item.description}</div>` : ""}
+    </div>
+  `).join("");
 
-  // ── Header text ──
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14);
-  doc.setFont("helvetica", "bold");
-  doc.text("محضر اجتماع", pageW / 2, 16, { align: "center" });
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
-  doc.text("مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي", pageW / 2, 25, { align: "center" });
-  doc.setFontSize(9);
-  doc.text("جمعية ذِكر لتحفيظ القرآن الكريم", pageW / 2, 33, { align: "center" });
+  const recItems = recommendations.map((r, i) => `
+    <div style="margin-bottom:10px;padding:10px 14px;background:#f9fafb;border-radius:8px;border-right:3px solid #2563eb;">
+      <div style="font-weight:700;color:#1e3a8a;">${i + 1}. ${r.title}</div>
+      <div style="display:flex;gap:16px;margin-top:6px;flex-wrap:wrap;">
+        ${r.assignee ? `<span style="font-size:12px;color:#374151;">👤 ${r.assignee}</span>` : ""}
+        ${r.dueDate ? `<span style="font-size:12px;color:#374151;">📅 ${new Date(r.dueDate).toLocaleDateString("ar-SA")}</span>` : ""}
+        <span style="font-size:12px;font-weight:600;color:${statusColor[r.status] ?? "#374151"};">● ${r.status}</span>
+      </div>
+    </div>
+  `).join("");
 
-  y = 52;
-  doc.setTextColor(30, 30, 30);
+  return `
+    <div id="minutes-print" style="
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      direction: rtl;
+      width: 794px;
+      background: #ffffff;
+      color: #1f2937;
+      font-size: 14px;
+      line-height: 1.6;
+    ">
+      <!-- Header -->
+      <div style="background:linear-gradient(135deg,#0f503c,#1a7a5e);padding:24px 32px;display:flex;align-items:center;justify-content:space-between;">
+        <img src="${jamiaUrl}" style="height:70px;width:auto;object-fit:contain;" crossorigin="anonymous" />
+        <div style="text-align:center;flex:1;">
+          <div style="color:#ffffff;font-size:22px;font-weight:800;margin-bottom:4px;">محضر اجتماع</div>
+          <div style="color:#a7f3d0;font-size:13px;">مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه</div>
+          <div style="color:#6ee7b7;font-size:12px;margin-top:2px;">جمعية ذِكر لتحفيظ القرآن الكريم</div>
+        </div>
+        <img src="${logoUrl}" style="height:70px;width:auto;object-fit:contain;" crossorigin="anonymous" />
+      </div>
 
-  // ── Section helper ──
-  const section = (title: string) => {
-    if (y > pageH - 30) { doc.addPage(); y = margin; }
-    doc.setFillColor(15, 80, 60);
-    doc.roundedRect(margin, y, pageW - margin * 2, 8, 2, 2, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.text(title, pageW - margin - 3, y + 5.5, { align: "right" });
-    doc.setTextColor(30, 30, 30);
-    doc.setFont("helvetica", "normal");
-    y += 12;
-  };
+      <div style="padding:28px 32px;">
 
-  const line = (text: string, indent = 0) => {
-    if (y > pageH - 15) { doc.addPage(); y = margin; }
-    doc.setFontSize(9);
-    doc.text(text, pageW - margin - indent, y, { align: "right" });
-    y += 6;
-  };
+        <!-- Meeting Info -->
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin-bottom:20px;">
+          <div style="font-size:16px;font-weight:800;color:#0f503c;margin-bottom:12px;border-bottom:2px solid #bbf7d0;padding-bottom:8px;">بيانات الاجتماع</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><span style="color:#6b7280;font-size:12px;">اسم الاجتماع</span><div style="font-weight:700;">${meeting.title}</div></div>
+            <div><span style="color:#6b7280;font-size:12px;">التاريخ</span><div style="font-weight:700;">${fmtDate(meeting.date)}</div></div>
+            ${meeting.startTime ? `<div><span style="color:#6b7280;font-size:12px;">الوقت</span><div style="font-weight:700;">${meeting.startTime}${meeting.endTime ? ` - ${meeting.endTime}` : ""}</div></div>` : ""}
+            ${meeting.secretary ? `<div><span style="color:#6b7280;font-size:12px;">المقرر</span><div style="font-weight:700;">${meeting.secretary}</div></div>` : ""}
+            <div><span style="color:#6b7280;font-size:12px;">النوع</span><div style="font-weight:700;">${meeting.type}</div></div>
+            <div><span style="color:#6b7280;font-size:12px;">الحالة</span><div style="font-weight:700;">${meeting.status}</div></div>
+          </div>
+        </div>
 
-  // ── Meeting info ──
-  section("بيانات الاجتماع");
-  line(`الاجتماع: ${meeting.title}`);
-  line(`التاريخ: ${fmtDate(meeting.date)}`);
-  if (meeting.startTime) line(`الوقت: ${meeting.startTime}${meeting.endTime ? ` - ${meeting.endTime}` : ""}`);
-  if (meeting.secretary) line(`المقرر: ${meeting.secretary}`);
-  line(`النوع: ${meeting.type}   |   الحالة: ${meeting.status}`);
-  y += 3;
+        <!-- Attendance -->
+        <div style="margin-bottom:20px;">
+          <div style="font-size:15px;font-weight:800;color:#0f503c;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+            <span style="background:#0f503c;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;">الحضور</span>
+            <span style="font-size:12px;color:#6b7280;">${presentCount} حاضر من ${attendance.length}</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th style="padding:8px 12px;text-align:right;font-size:13px;color:#374151;">الاسم</th>
+                <th style="padding:8px 12px;text-align:center;font-size:13px;color:#374151;width:100px;">الحالة</th>
+              </tr>
+            </thead>
+            <tbody>${attendanceRows}</tbody>
+          </table>
+        </div>
 
-  // ── Attendance ──
-  section(`الحضور (${attendance.filter(a => a.status === "حاضر").length}/${attendance.length})`);
-  attendance.forEach((a) => {
-    const dot = a.status === "حاضر" ? "●" : "○";
-    line(`${dot}  ${a.memberName}  —  ${a.status}`, 0);
-  });
-  y += 3;
+        <!-- Agenda -->
+        ${agenda.length > 0 ? `
+        <div style="margin-bottom:20px;">
+          <div style="font-size:15px;font-weight:800;color:#0f503c;margin-bottom:10px;">
+            <span style="background:#0f503c;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;">محاور الاجتماع</span>
+          </div>
+          ${agendaItems}
+        </div>` : ""}
 
-  // ── Agenda ──
-  if (agenda.length > 0) {
-    section("محاور الاجتماع");
-    agenda.forEach((item, i) => {
-      line(`${i + 1}. ${item.title}`);
-      if (item.description) line(`    ${item.description}`, 4);
-    });
-    y += 3;
-  }
+        <!-- Recommendations -->
+        ${recommendations.length > 0 ? `
+        <div style="margin-bottom:20px;">
+          <div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-bottom:10px;">
+            <span style="background:#1e3a8a;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;">التوصيات (${recommendations.length})</span>
+          </div>
+          ${recItems}
+        </div>` : ""}
 
-  // ── Recommendations ──
-  if (recommendations.length > 0) {
-    section("التوصيات");
-    recommendations.forEach((r, i) => {
-      line(`${i + 1}. ${r.title}`);
-      if (r.assignee) line(`    المسؤول: ${r.assignee}`, 4);
-      if (r.dueDate) line(`    الاستحقاق: ${new Date(r.dueDate).toLocaleDateString("ar-SA")}`, 4);
-      line(`    الحالة: ${r.status}`, 4);
-      y += 1;
-    });
-    y += 3;
-  }
+        <!-- Summary -->
+        ${meeting.summary ? `
+        <div style="margin-bottom:20px;">
+          <div style="font-size:15px;font-weight:800;color:#0f503c;margin-bottom:10px;">
+            <span style="background:#0f503c;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;">ملخص الاجتماع</span>
+          </div>
+          <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:14px;white-space:pre-wrap;">${meeting.summary}</div>
+        </div>` : ""}
 
-  // ── Summary ──
-  if (meeting.summary) {
-    section("ملخص الاجتماع");
-    const lines = meeting.summary.split("\n");
-    lines.forEach((l) => line(l));
-  }
+        <!-- Footer -->
+        <div style="border-top:2px solid #e5e7eb;padding-top:12px;display:flex;justify-content:space-between;align-items:center;color:#9ca3af;font-size:11px;">
+          <span>مدوّنة ذِكر — dhikrplat.xyz</span>
+          <span>تاريخ الطباعة: ${new Date().toLocaleDateString("ar-SA")}</span>
+        </div>
 
-  // ── Footer on each page ──
-  const totalPages = (doc.internal as any).getNumberOfPages?.() ?? 1;
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    doc.setFillColor(240, 245, 243);
-    doc.rect(0, pageH - 10, pageW, 10, "F");
-    doc.setFontSize(7);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`صفحة ${p} من ${totalPages}`, pageW / 2, pageH - 3.5, { align: "center" });
-    doc.text("مدوّنة ذِكر — dhikrplat.xyz", margin, pageH - 3.5);
-    doc.text(new Date().toLocaleDateString("ar-SA"), pageW - margin, pageH - 3.5, { align: "right" });
-  }
-
-  const fileName = `محضر-${meeting.title}-${new Date(meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.pdf`;
-  doc.save(fileName);
+      </div>
+    </div>
+  `;
 }
 
-// ─── Word export ─────────────────────────────────────────────────────────────
+// ─── PDF export via HTML→Canvas→PDF ─────────────────────────────────────────
+export async function exportToPDF(data: MinutesData) {
+  const html = buildMinutesHTML(data);
+
+  // Mount hidden container
+  const container = document.createElement("div");
+  container.style.cssText = "position:fixed;top:-9999px;left:-9999px;z-index:-1;";
+  container.innerHTML = html;
+  document.body.appendChild(container);
+
+  const el = container.querySelector("#minutes-print") as HTMLElement;
+
+  // Wait for images to load
+  const images = el.querySelectorAll("img");
+  await Promise.all(Array.from(images).map(img =>
+    img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })
+  ));
+
+  const canvas = await html2canvas(el, {
+    scale: 2,
+    useCORS: true,
+    allowTaint: true,
+    backgroundColor: "#ffffff",
+    logging: false,
+  });
+
+  document.body.removeChild(container);
+
+  const imgData = canvas.toDataURL("image/jpeg", 0.95);
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const imgW = pageW;
+  const imgH = (canvas.height * imgW) / canvas.width;
+
+  let yPos = 0;
+  let remaining = imgH;
+
+  while (remaining > 0) {
+    const sliceH = Math.min(remaining, pageH);
+    const srcY = yPos * (canvas.height / imgH);
+    const srcH = sliceH * (canvas.height / imgH);
+
+    // Crop canvas slice
+    const sliceCanvas = document.createElement("canvas");
+    sliceCanvas.width = canvas.width;
+    sliceCanvas.height = srcH;
+    const sliceCtx = sliceCanvas.getContext("2d")!;
+    sliceCtx.drawImage(canvas, 0, srcY, canvas.width, srcH, 0, 0, canvas.width, srcH);
+    const sliceData = sliceCanvas.toDataURL("image/jpeg", 0.95);
+
+    if (yPos > 0) pdf.addPage();
+    pdf.addImage(sliceData, "JPEG", 0, 0, imgW, sliceH);
+
+    yPos += sliceH;
+    remaining -= sliceH;
+  }
+
+  const fileName = `محضر-${data.meeting.title}-${new Date(data.meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.pdf`;
+  pdf.save(fileName);
+}
+
+// ─── Word export — keep existing docx approach ──────────────────────────────
 export async function exportToWord(data: MinutesData) {
   const { meeting, attendance, agenda, recommendations } = data;
 
-  // Fetch logos as buffers for embedding
-  const [logoBuf, jamiaBuf] = await Promise.all([
-    fetchImageAsBuffer("/manus-storage/dhikr-platform-logo_38b47890.webp"),
-    fetchImageAsBuffer("/manus-storage/dhikr-logo_8a42e3e4.webp"),
-  ]);
+  const {
+    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+    WidthType, AlignmentType, BorderStyle, ImageRun,
+  } = await import("docx");
 
   const tealColor = "0F503C";
-  const lightGray = "F0F5F3";
+  const lightGray = "F3F4F6";
 
-  const heading = (text: string) =>
-    new Paragraph({
-      children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 22 })],
-      shading: { fill: tealColor, type: "clear" as any },
-      alignment: AlignmentType.RIGHT,
-      spacing: { before: 200, after: 100 },
-    });
+  async function fetchBuf(url: string): Promise<ArrayBuffer | null> {
+    try { const r = await fetch(url); return r.ok ? r.arrayBuffer() : null; } catch { return null; }
+  }
 
-  const body = (text: string, bold = false) =>
-    new Paragraph({
-      children: [new TextRun({ text, bold, size: 20 })],
-      alignment: AlignmentType.RIGHT,
-      spacing: { after: 60 },
-    });
+  const [logoBuf, jamiaBuf] = await Promise.all([
+    fetchBuf("/manus-storage/dhikr-platform-logo_38b47890.webp"),
+    fetchBuf("/manus-storage/dhikr-logo_8a42e3e4.webp"),
+  ]);
 
-  const divider = () =>
-    new Paragraph({
-      border: { bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" } },
-      spacing: { before: 100, after: 100 },
-      children: [],
-    });
+  const heading = (text: string) => new Paragraph({
+    children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 22 })],
+    shading: { fill: tealColor, type: "clear" as any },
+    alignment: AlignmentType.RIGHT,
+    spacing: { before: 200, after: 100 },
+  });
+
+  const body = (text: string, bold = false) => new Paragraph({
+    children: [new TextRun({ text, bold, size: 20 })],
+    alignment: AlignmentType.RIGHT,
+    spacing: { after: 60 },
+  });
+
+  const divider = () => new Paragraph({
+    border: { bottom: { style: BorderStyle.SINGLE, size: 1, color: "CCCCCC" } },
+    spacing: { before: 100, after: 100 },
+    children: [],
+  });
 
   const children: any[] = [];
 
-  // ── Header logos row ──
+  // Logos
   const logoImages: any[] = [];
-  if (logoBuf) {
-    logoImages.push(new ImageRun({ data: logoBuf, transformation: { width: 100, height: 50 }, type: "webp" as any }));
-  }
-  if (jamiaBuf) {
-    logoImages.push(new ImageRun({ data: jamiaBuf, transformation: { width: 50, height: 50 }, type: "webp" as any }));
-  }
+  if (logoBuf) logoImages.push(new ImageRun({ data: logoBuf, transformation: { width: 100, height: 50 }, type: "webp" as any }));
+  if (jamiaBuf) logoImages.push(new ImageRun({ data: jamiaBuf, transformation: { width: 50, height: 50 }, type: "webp" as any }));
+  if (logoImages.length > 0) children.push(new Paragraph({ children: logoImages, alignment: AlignmentType.CENTER, spacing: { after: 100 } }));
 
-  if (logoImages.length > 0) {
-    children.push(new Paragraph({
-      children: logoImages,
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 100 },
-    }));
-  }
+  children.push(new Paragraph({ children: [new TextRun({ text: "محضر اجتماع", bold: true, size: 32, color: tealColor })], alignment: AlignmentType.CENTER, spacing: { after: 80 } }));
+  children.push(new Paragraph({ children: [new TextRun({ text: "مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه", size: 18, color: "555555" })], alignment: AlignmentType.CENTER, spacing: { after: 40 } }));
+  children.push(new Paragraph({ children: [new TextRun({ text: "جمعية ذِكر لتحفيظ القرآن الكريم", size: 16, color: "888888" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }));
 
-  // ── Title block ──
-  children.push(new Paragraph({
-    children: [new TextRun({ text: "محضر اجتماع", bold: true, size: 32, color: tealColor })],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 80 },
-  }));
-  children.push(new Paragraph({
-    children: [new TextRun({ text: "مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه", size: 18, color: "555555" })],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 40 },
-  }));
-  children.push(new Paragraph({
-    children: [new TextRun({ text: "جمعية ذِكر لتحفيظ القرآن الكريم", size: 16, color: "888888" })],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 200 },
-  }));
-
-  // ── Meeting info ──
   children.push(heading("بيانات الاجتماع"));
   children.push(body(`الاجتماع: ${meeting.title}`, true));
   children.push(body(`التاريخ: ${fmtDate(meeting.date)}`));
@@ -258,30 +289,24 @@ export async function exportToWord(data: MinutesData) {
   children.push(body(`النوع: ${meeting.type}   |   الحالة: ${meeting.status}`));
   children.push(divider());
 
-  // ── Attendance table ──
   children.push(heading(`الحضور (${attendance.filter(a => a.status === "حاضر").length}/${attendance.length})`));
   if (attendance.length > 0) {
     children.push(new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
-        new TableRow({
-          children: [
-            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "الحالة", bold: true, size: 18 })], alignment: AlignmentType.CENTER })], shading: { fill: lightGray, type: "clear" as any } }),
-            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "الاسم", bold: true, size: 18 })], alignment: AlignmentType.RIGHT })], shading: { fill: lightGray, type: "clear" as any } }),
-          ],
-        }),
-        ...attendance.map((a) => new TableRow({
-          children: [
-            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.status, size: 18 })], alignment: AlignmentType.CENTER })] }),
-            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.memberName, size: 18 })], alignment: AlignmentType.RIGHT })] }),
-          ],
-        })),
+        new TableRow({ children: [
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "الحالة", bold: true, size: 18 })], alignment: AlignmentType.CENTER })], shading: { fill: lightGray, type: "clear" as any } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "الاسم", bold: true, size: 18 })], alignment: AlignmentType.RIGHT })], shading: { fill: lightGray, type: "clear" as any } }),
+        ]}),
+        ...attendance.map(a => new TableRow({ children: [
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.status, size: 18 })], alignment: AlignmentType.CENTER })] }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.memberName, size: 18 })], alignment: AlignmentType.RIGHT })] }),
+        ]})),
       ],
     }));
   }
   children.push(divider());
 
-  // ── Agenda ──
   if (agenda.length > 0) {
     children.push(heading("محاور الاجتماع"));
     agenda.forEach((item, i) => {
@@ -291,7 +316,6 @@ export async function exportToWord(data: MinutesData) {
     children.push(divider());
   }
 
-  // ── Recommendations ──
   if (recommendations.length > 0) {
     children.push(heading("التوصيات"));
     recommendations.forEach((r, i) => {
@@ -303,25 +327,16 @@ export async function exportToWord(data: MinutesData) {
     children.push(divider());
   }
 
-  // ── Summary ──
   if (meeting.summary) {
     children.push(heading("ملخص الاجتماع"));
-    meeting.summary.split("\n").forEach((l) => children.push(body(l)));
+    meeting.summary.split("\n").forEach(l => children.push(body(l)));
     children.push(divider());
   }
 
-  // ── Footer ──
-  children.push(new Paragraph({
-    children: [new TextRun({ text: `تاريخ الطباعة: ${new Date().toLocaleDateString("ar-SA")}   |   مدوّنة ذِكر — dhikrplat.xyz`, size: 16, color: "888888" })],
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 300 },
-  }));
+  children.push(new Paragraph({ children: [new TextRun({ text: `تاريخ الطباعة: ${new Date().toLocaleDateString("ar-SA")}   |   مدوّنة ذِكر — dhikrplat.xyz`, size: 16, color: "888888" })], alignment: AlignmentType.CENTER, spacing: { before: 300 } }));
 
   const doc = new Document({
-    sections: [{
-      properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } },
-      children,
-    }],
+    sections: [{ properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } }, children }],
   });
 
   const blob = await Packer.toBlob(doc);
