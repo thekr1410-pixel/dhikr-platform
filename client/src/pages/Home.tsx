@@ -132,7 +132,7 @@ export default function Home() {
               alt="مدوّنة ذِكر"
               className="h-80 md:h-[26rem] lg:h-[32rem] w-auto object-contain drop-shadow-md"
             />
-            <p className="text-foreground/80 text-xl md:text-2xl font-semibold max-w-3xl leading-relaxed -mt-4">
+            <p className="text-foreground/80 text-xl md:text-2xl font-semibold max-w-3xl leading-relaxed -mt-4" style={{fontSize: '23px', fontWeight: '200', marginBottom: '-12px', marginLeft: '-30px', marginRight: '2px', marginTop: '-127px'}}>
               منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
             </p>
           </div>
