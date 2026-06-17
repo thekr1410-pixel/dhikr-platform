@@ -266,6 +266,7 @@ export default function Tasks() {
   const [showForm, setShowForm] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [title, setTitle] = useState("");
@@ -296,6 +297,7 @@ export default function Tasks() {
   const deleteTask = trpc.tasks.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم الحذف"); setConfirmDeleteId(null); } });
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
   const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); } });
+  const deleteAllTasks = trpc.deleteAll.tasks.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع المهام"); setConfirmDeleteAll(false); } });
 
   const handleUploadFiles = async (taskId: number) => {
     if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف"); return; }
@@ -337,11 +339,18 @@ export default function Tasks() {
               {activeItems.length} مهمة نشطة · {doneItems.length} منجزة
             </p>
           </div>
-          {isAuthenticated && (
-            <Button className="gap-2" onClick={() => setShowForm(!showForm)}>
-              <Plus size={16} />مهمة جديدة
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {isAuthenticated && allItems && allItems.filter((t: any) => t.source === "task").length > 0 && (
+              <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30" onClick={() => setConfirmDeleteAll(true)}>
+                <Trash2 size={14} />حذف الكل
+              </Button>
+            )}
+            {isAuthenticated && (
+              <Button className="gap-2" onClick={() => setShowForm(!showForm)}>
+                <Plus size={16} />مهمة جديدة
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* New Task Form */}
@@ -471,6 +480,25 @@ export default function Tasks() {
                 <Button variant="outline" onClick={() => setConfirmDeleteId(null)}>إلغاء</Button>
                 <Button variant="destructive" onClick={() => deleteTask.mutate({ id: confirmDeleteId })} disabled={deleteTask.isPending} className="gap-1">
                   <Trash2 size={14} />{deleteTask.isPending ? "جاري الحذف..." : "حذف"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {confirmDeleteAll && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm glass shadow-2xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
+                <div><h3 className="font-bold">حذف جميع المهام</h3><p className="text-sm text-muted-foreground">سيتم حذف جميع المهام المباشرة نهائياً. لا يمكن التراجع عن هذا الإجراء.</p></div>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setConfirmDeleteAll(false)} disabled={deleteAllTasks.isPending}>إلغاء</Button>
+                <Button variant="destructive" onClick={() => deleteAllTasks.mutate()} disabled={deleteAllTasks.isPending} className="gap-1">
+                  <Trash2 size={14} />{deleteAllTasks.isPending ? "جاري الحذف..." : "حذف"}
                 </Button>
               </div>
             </CardContent>

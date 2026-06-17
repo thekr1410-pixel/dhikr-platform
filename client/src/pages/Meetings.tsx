@@ -17,22 +17,49 @@ const statusColors: Record<string, string> = {
   "ملغى": "bg-gray-100 text-gray-600",
 };
 
+function ConfirmDialog({ title, message, onConfirm, onCancel, loading }: { title: string; message: string; onConfirm: () => void; onCancel: () => void; loading?: boolean; }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <Card className="w-full max-w-sm glass shadow-2xl">
+        <CardContent className="p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center shrink-0">
+              <Trash2 size={18} className="text-destructive" />
+            </div>
+            <div>
+              <h3 className="font-bold text-base">{title}</h3>
+              <p className="text-sm text-muted-foreground">{message}</p>
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={onCancel} disabled={loading}>إلغاء</Button>
+            <Button variant="destructive" onClick={onConfirm} disabled={loading} className="gap-1.5">
+              <Trash2 size={14} />{loading ? "جاري الحذف..." : "حذف"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function Meetings() {
   const { isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const utils = trpc.useUtils();
 
   const { data: meetings, isLoading } = trpc.meetings.list.useQuery({ limit: 100 });
 
   const deleteMeeting = trpc.meetings.delete.useMutation({
-    onSuccess: () => {
-      utils.meetings.list.invalidate();
-      utils.dashboard.stats.invalidate();
-      toast.success("تم حذف الاجتماع");
-      setConfirmDeleteId(null);
-    },
+    onSuccess: () => { utils.meetings.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف الاجتماع"); setConfirmDeleteId(null); },
     onError: () => toast.error("فشل حذف الاجتماع"),
+  });
+
+  const deleteAll = trpc.deleteAll.meetings.useMutation({
+    onSuccess: () => { utils.meetings.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع الاجتماعات"); setConfirmDeleteAll(false); },
+    onError: () => toast.error("فشل الحذف"),
   });
 
   return (
@@ -41,39 +68,32 @@ export default function Meetings() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
-              <BookOpen size={24} className="text-primary" />
-              الاجتماعات
+              <BookOpen size={24} className="text-primary" />الاجتماعات
             </h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              {meetings?.length ?? 0} اجتماع مسجّل
-            </p>
+            <p className="text-muted-foreground text-sm mt-1">{meetings?.length ?? 0} اجتماع مسجّل</p>
           </div>
-          {isAuthenticated && (
-            <Link href="/meetings/new">
-              <Button className="gap-2">
-                <Plus size={16} />
-                اجتماع جديد
+          <div className="flex items-center gap-2">
+            {isAuthenticated && meetings && meetings.length > 0 && (
+              <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30" onClick={() => setConfirmDeleteAll(true)}>
+                <Trash2 size={14} />حذف الكل
               </Button>
-            </Link>
-          )}
+            )}
+            {isAuthenticated && (
+              <Link href="/meetings/new">
+                <Button className="gap-2"><Plus size={16} />اجتماع جديد</Button>
+              </Link>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 rounded-2xl" />
-            ))}
-          </div>
+          <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
         ) : meetings && meetings.length > 0 ? (
           <div className="space-y-3 animate-stagger">
             {meetings.map((meeting) => (
-              <Card
-                key={meeting.id}
-                className="glass border-border/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-              >
+              <Card key={meeting.id} className="glass border-border/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
-                    {/* Clickable area */}
                     <Link href={`/meetings/${meeting.id}`}>
                       <a className="flex items-start gap-3 flex-1 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
@@ -82,45 +102,18 @@ export default function Meetings() {
                         <div className="flex-1 min-w-0">
                           <h3 className="font-semibold text-foreground truncate">{meeting.title}</h3>
                           <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <Calendar size={12} />
-                              {new Date(meeting.date).toLocaleDateString("ar-SA", {
-                                year: "numeric",
-                                month: "long",
-                                day: "numeric",
-                              })}
-                            </span>
-                            {meeting.startTime && (
-                              <span className="flex items-center gap-1">
-                                <Clock size={12} />
-                                {meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}
-                              </span>
-                            )}
-                            {meeting.secretary && (
-                              <span className="flex items-center gap-1">
-                                <User size={12} />
-                                {meeting.secretary}
-                              </span>
-                            )}
+                            <span className="flex items-center gap-1"><Calendar size={12} />{new Date(meeting.date).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                            {meeting.startTime && <span className="flex items-center gap-1"><Clock size={12} />{meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}</span>}
+                            {meeting.secretary && <span className="flex items-center gap-1"><User size={12} />{meeting.secretary}</span>}
                           </div>
                         </div>
                       </a>
                     </Link>
-
-                    {/* Status + Delete */}
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-secondary text-secondary-foreground">
-                        {meeting.type}
-                      </span>
-                      <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", statusColors[meeting.status] ?? "bg-gray-100 text-gray-600")}>
-                        {meeting.status}
-                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-secondary text-secondary-foreground">{meeting.type}</span>
+                      <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", statusColors[meeting.status] ?? "bg-gray-100 text-gray-600")}>{meeting.status}</span>
                       {isAuthenticated && (
-                        <button
-                          onClick={() => setConfirmDeleteId(meeting.id)}
-                          className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
-                          title="حذف الاجتماع"
-                        >
+                        <button onClick={() => setConfirmDeleteId(meeting.id)} className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors" title="حذف">
                           <Trash2 size={15} />
                         </button>
                       )}
@@ -134,47 +127,29 @@ export default function Meetings() {
           <div className="text-center py-16 text-muted-foreground glass rounded-2xl">
             <BookOpen size={48} className="mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">لا توجد اجتماعات بعد</p>
-            {isAuthenticated && (
-              <Link href="/meetings/new">
-                <Button className="mt-4 gap-2"><Plus size={16} />إنشاء اجتماع جديد</Button>
-              </Link>
-            )}
+            {isAuthenticated && <Link href="/meetings/new"><Button className="mt-4 gap-2"><Plus size={16} />إنشاء اجتماع جديد</Button></Link>}
           </div>
         )}
       </div>
 
-      {/* Confirm Delete Dialog */}
       {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <Card className="w-full max-w-sm glass shadow-2xl">
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
-                  <Trash2 size={18} className="text-destructive" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base">حذف الاجتماع</h3>
-                  <p className="text-sm text-muted-foreground">هذا الإجراء لا يمكن التراجع عنه</p>
-                </div>
-              </div>
-              <p className="text-sm text-foreground">
-                سيتم حذف الاجتماع وجميع بيانات الحضور وجدول الأعمال المرتبطة به. التوصيات لن تُحذف.
-              </p>
-              <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => setConfirmDeleteId(null)}>إلغاء</Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => deleteMeeting.mutate({ id: confirmDeleteId })}
-                  disabled={deleteMeeting.isPending}
-                  className="gap-1.5"
-                >
-                  <Trash2 size={14} />
-                  {deleteMeeting.isPending ? "جاري الحذف..." : "حذف"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <ConfirmDialog
+          title="حذف الاجتماع"
+          message="سيتم حذف الاجتماع وبيانات الحضور وجدول الأعمال. التوصيات لن تُحذف."
+          onConfirm={() => deleteMeeting.mutate({ id: confirmDeleteId })}
+          onCancel={() => setConfirmDeleteId(null)}
+          loading={deleteMeeting.isPending}
+        />
+      )}
+
+      {confirmDeleteAll && (
+        <ConfirmDialog
+          title="حذف جميع الاجتماعات"
+          message={`سيتم حذف جميع الاجتماعات (${meetings?.length ?? 0}) نهائياً مع بيانات الحضور وجداول الأعمال. هذا الإجراء لا يمكن التراجع عنه.`}
+          onConfirm={() => deleteAll.mutate()}
+          onCancel={() => setConfirmDeleteAll(false)}
+          loading={deleteAll.isPending}
+        />
       )}
     </DhikrLayout>
   );

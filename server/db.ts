@@ -455,3 +455,32 @@ export async function getAchievements(limit = 10) {
   ]);
   return { tasks: doneTasks, recommendations: doneRecs };
 }
+
+// ===== DELETE ALL =====
+export async function deleteAllMeetings() {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(attendance);
+  await db.delete(agendaItems);
+  return db.delete(meetings);
+}
+
+export async function deleteAllRecommendations() {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(evidences);
+  return db.delete(recommendations);
+}
+
+export async function deleteAllIdeas() {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.delete(ideas);
+}
+
+export async function deleteAllTasks() {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(taskEvidences);
+  return db.delete(tasks);
+}

@@ -14,6 +14,10 @@ import {
   createTask,
   createTaskEvidence,
   deleteAgendaItem,
+  deleteAllIdeas,
+  deleteAllMeetings,
+  deleteAllRecommendations,
+  deleteAllTasks,
   deleteEvidence,
   deleteIdea,
   deleteMeeting,
@@ -548,6 +552,14 @@ export const appRouter = router({
   // ===== ACHIEVEMENTS =====
   achievements: router({
     all: publicProcedure.query(async () => getAchievements(8)),
+  }),
+
+  // ===== DELETE ALL =====
+  deleteAll: router({
+    meetings: protectedProcedure.mutation(async () => deleteAllMeetings()),
+    recommendations: protectedProcedure.mutation(async () => deleteAllRecommendations()),
+    ideas: protectedProcedure.mutation(async () => deleteAllIdeas()),
+    tasks: protectedProcedure.mutation(async () => deleteAllTasks()),
   }),
 
   // ===== SEARCH =====
