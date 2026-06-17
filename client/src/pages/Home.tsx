@@ -112,21 +112,18 @@ export default function Home() {
     <DhikrLayout>
       <div className="space-y-8 animate-stagger">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-4 mb-2">
-              <img src="/manus-storage/dhikr-platform-logo_38b47890.webp" alt="مدوّنة ذِكر" className="h-24 w-auto object-contain" />
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-              <span className="text-primary">مدوّنة ذِكر</span> — إدارة الاجتماعات
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
-            </p>
-          </div>
+        <div className="flex flex-col items-center text-center gap-3 py-2">
+          <img
+            src="/manus-storage/dhikr-platform-logo_38b47890.webp"
+            alt="مدوّنة ذِكر"
+            className="h-40 md:h-48 w-auto object-contain"
+          />
+          <p className="text-muted-foreground text-base md:text-lg font-medium max-w-2xl">
+            منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه
+          </p>
           {isAuthenticated && (
             <Link href="/meetings/new">
-              <Button className="gap-2 shadow-md"><Plus size={18} />اجتماع جديد</Button>
+              <Button className="gap-2 shadow-md mt-1"><Plus size={18} />اجتماع جديد</Button>
             </Link>
           )}
         </div>
