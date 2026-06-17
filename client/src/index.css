@@ -169,7 +169,7 @@
 .dhikr-bg canvas {
   position: absolute;
   inset: 0;
-  opacity: 0.4;
+  opacity: 0.75;
 }
 
 /* ===== GLASSMORPHISM ===== */

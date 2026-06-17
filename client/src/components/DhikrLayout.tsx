@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import AnimatedBackground from "./AnimatedBackground";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -62,7 +61,6 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
 
   return (
     <div className="min-h-screen flex" dir="rtl">
-      <AnimatedBackground />
 
       {/* Mobile overlay */}
       {sidebarOpen && (

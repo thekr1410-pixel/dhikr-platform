@@ -4,6 +4,7 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import AnimatedBackground from "./components/AnimatedBackground";
 import Home from "./pages/Home";
 import Meetings from "./pages/Meetings";
 import NewMeeting from "./pages/NewMeeting";
@@ -46,6 +47,8 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster position="top-center" richColors />
+          {/* Global animated background — visible on ALL pages */}
+          <AnimatedBackground />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

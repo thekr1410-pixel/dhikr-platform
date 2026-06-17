@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
-// SVG paths (24x24 viewBox) — tasks & achievement themed
+// SVG paths (24×24 viewBox) — tasks & achievement themed
 const ICON_PATHS: string[] = [
-  // badge-check / task done
+  // badge-check
   "M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z",
   // clipboard-check
   "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4",
@@ -20,7 +20,7 @@ const ICON_PATHS: string[] = [
   "M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9",
   // chart-bar
   "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
-  // pencil / edit
+  // pencil
   "M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z",
 ];
 
@@ -35,7 +35,17 @@ interface FloatingIcon {
   rotation: number;
   rotSpeed: number;
   pulsePhase: number;
+  colorIdx: number;
 }
+
+// Teal/green palette matching brand colors
+const COLORS = [
+  "20, 110, 90",   // teal
+  "16, 130, 100",  // green-teal
+  "30, 100, 140",  // blue-teal
+  "15, 120, 80",   // emerald
+  "40, 90, 130",   // blue
+];
 
 export default function AnimatedBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -49,7 +59,7 @@ export default function AnimatedBackground() {
     let animId: number;
     let frame = 0;
     const icons: FloatingIcon[] = [];
-    const COUNT = 22;
+    const COUNT = 28; // more icons
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -62,21 +72,23 @@ export default function AnimatedBackground() {
       icons.push({
         x: Math.random() * window.innerWidth,
         y: Math.random() * window.innerHeight,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        size: Math.random() * 22 + 20,        // 20–42px — bigger icons
-        alpha: Math.random() * 0.13 + 0.07,   // 0.07–0.20 — clearly visible
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        size: Math.random() * 28 + 22,        // 22–50px — bigger & clearer
+        alpha: Math.random() * 0.18 + 0.10,   // 0.10–0.28 — more visible
         iconIndex: Math.floor(Math.random() * ICON_PATHS.length),
         rotation: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.004,
+        rotSpeed: (Math.random() - 0.5) * 0.005,
         pulsePhase: Math.random() * Math.PI * 2,
+        colorIdx: Math.floor(Math.random() * COLORS.length),
       });
     }
 
     const drawIcon = (icon: FloatingIcon, t: number) => {
-      const pulse = 1 + 0.08 * Math.sin(t * 0.02 + icon.pulsePhase);
+      const pulse = 1 + 0.06 * Math.sin(t * 0.018 + icon.pulsePhase);
       const scale = (icon.size / 24) * pulse;
-      const alpha = icon.alpha * (0.85 + 0.15 * Math.sin(t * 0.015 + icon.pulsePhase));
+      const alpha = icon.alpha * (0.88 + 0.12 * Math.sin(t * 0.012 + icon.pulsePhase));
+      const color = COLORS[icon.colorIdx];
 
       ctx.save();
       ctx.translate(icon.x, icon.y);
@@ -84,11 +96,10 @@ export default function AnimatedBackground() {
       ctx.scale(scale, scale);
       ctx.translate(-12, -12);
 
-      ctx.strokeStyle = `rgba(20, 110, 90, ${alpha})`;
-      ctx.lineWidth = 1.6 / scale;
+      ctx.strokeStyle = `rgba(${color}, ${alpha})`;
+      ctx.lineWidth = 1.8 / scale;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-
       ctx.stroke(new Path2D(ICON_PATHS[icon.iconIndex]));
       ctx.restore();
     };
@@ -102,7 +113,6 @@ export default function AnimatedBackground() {
         icon.y += icon.vy;
         icon.rotation += icon.rotSpeed;
 
-        // wrap around edges
         if (icon.x < -icon.size * 2) icon.x = canvas.width + icon.size;
         if (icon.x > canvas.width + icon.size * 2) icon.x = -icon.size;
         if (icon.y < -icon.size * 2) icon.y = canvas.height + icon.size;
