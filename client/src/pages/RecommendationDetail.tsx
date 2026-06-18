@@ -142,26 +142,10 @@ export default function RecommendationDetail() {
   }, [data?.recommendation?.id]);
 
   const updateRec = trpc.recommendations.update.useMutation({
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
       utils.dashboard.stats.invalidate();
-      // Show special toast if assignee was just set (triggers تكليف)
-      if (variables.assignee?.trim()) {
-        toast(
-          <div className="flex items-start gap-3 rtl" dir="rtl">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-              <span className="text-lg">📋</span>
-            </div>
-            <div>
-              <p className="font-bold text-sm text-amber-800">تم التكليف بنجاح</p>
-              <p className="text-xs text-amber-700 mt-0.5">رحلة الإنجاز انتقلت إلى “تكليف” — المسؤول: {variables.assignee}</p>
-            </div>
-          </div>,
-          { duration: 4000, style: { background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: "12px" } }
-        );
-      } else {
-        toast.success("تم التحديث");
-      }
+      toast.success("تم التحديث");
       setEditing(false);
     },
   });
