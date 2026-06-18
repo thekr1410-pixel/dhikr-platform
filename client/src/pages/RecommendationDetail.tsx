@@ -85,6 +85,7 @@ export default function RecommendationDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { data, isLoading } = trpc.recommendations.byId.useQuery({ id: recId });
+  const { data: membersList } = trpc.members.list.useQuery();
 
   // تنبيه تلقائي عند فتح التوصية
   useEffect(() => {
@@ -521,7 +522,33 @@ export default function RecommendationDetail() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>المسؤول</Label>
-                    <Input value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className="mt-1" />
+                    {(membersList ?? []).length > 0 ? (
+                      <div className="mt-1 space-y-1">
+                        <Select
+                          value={(membersList ?? []).some(m => m.name === editAssignee) ? editAssignee : "__custom__"}
+                          onValueChange={(v) => { if (v !== "__custom__") setEditAssignee(v); else setEditAssignee(""); }}
+                        >
+                          <SelectTrigger className="text-sm"><SelectValue placeholder="اختر مسؤول..." /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">— بدون مسؤول</SelectItem>
+                            {(membersList ?? []).map(m => (
+                              <SelectItem key={m.id} value={m.name ?? ""}>{m.name}</SelectItem>
+                            ))}
+                            <SelectItem value="__custom__">✏️ كتابة اسم جديد</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {(!(membersList ?? []).some(m => m.name === editAssignee) && editAssignee !== "") || (!(membersList ?? []).some(m => m.name === editAssignee) && editAssignee === "") ? (
+                          <Input
+                            value={editAssignee}
+                            onChange={(e) => setEditAssignee(e.target.value)}
+                            placeholder="اكتب اسم المسؤول"
+                            className="text-sm"
+                          />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <Input value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className="mt-1" placeholder="اسم المسؤول" />
+                    )}
                   </div>
                   <div>
                     <Label>تاريخ التسليم</Label>

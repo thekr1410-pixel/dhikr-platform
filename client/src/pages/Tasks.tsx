@@ -106,6 +106,61 @@ function AchievementCard({ item, isRec, isAuthenticated, onDelete }: { item: any
   );
 }
 
+// ===== EDIT TASK FORM =====
+function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, onCancel }: any) {
+  const { data: membersList } = trpc.members.list.useQuery();
+  const members = membersList ?? [];
+  const isCustom = editAssignee === "أخرى" || !ASSIGNEES.includes(editAssignee as any);
+
+  return (
+    <div className="space-y-3 p-1">
+      <div>
+        <Label className="text-xs">عنوان المهمة</Label>
+        <Input value={editTitle} onChange={(e: any) => setEditTitle(e.target.value)} placeholder="عنوان المهمة" className="mt-1" />
+      </div>
+      <div>
+        <Label className="text-xs">الوصف (اختياري)</Label>
+        <Textarea value={editDesc} onChange={(e: any) => setEditDesc(e.target.value)} rows={2} className="mt-1 resize-none text-sm" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label className="text-xs">المنفذ</Label>
+          <Select
+            value={members.some((m: any) => m.name === editAssignee) ? editAssignee : (editAssignee === "أخرى" ? "أخرى" : "__custom__")}
+            onValueChange={(v: any) => { setEditAssignee(v); if (v !== "أخرى" && v !== "__custom__") setEditAssigneeOther(""); }}
+          >
+            <SelectTrigger className="mt-1 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {members.map((m: any) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
+              <SelectItem value="أخرى">✏️ كتابة اسم جديد</SelectItem>
+            </SelectContent>
+          </Select>
+          {(editAssignee === "أخرى" || (!members.some((m: any) => m.name === editAssignee) && editAssignee !== "")) && (
+            <Input value={editAssigneeOther} onChange={(e: any) => setEditAssigneeOther(e.target.value)} placeholder="اسم المنفذ" className="mt-1 text-sm" />
+          )}
+        </div>
+        <div>
+          <Label className="text-xs">الحالة</Label>
+          <Select value={editStatus} onValueChange={(v: any) => setEditStatus(v)}>
+            <SelectTrigger className="mt-1 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div>
+        <Label className="text-xs">تاريخ التسليم</Label>
+        <Input type="date" value={editDue} onChange={(e: any) => setEditDue(e.target.value)} className="mt-1" />
+      </div>
+      <div className="flex gap-2 justify-end pt-1">
+        <Button variant="outline" size="sm" onClick={onCancel}>إلغاء</Button>
+        <Button size="sm" onClick={() => updateTask.mutate({ id: item.id, title: editTitle, description: editDesc || undefined, assignee: editAssignee, assigneeOther: editAssigneeOther || undefined, status: editStatus, dueDate: editDue || undefined })} disabled={updateTask.isPending} className="gap-1">
+          <Save size={12} />حفظ
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ===== ACTIVE TASK ROW =====
 function TaskRow({
   item, isRec, isAuthenticated, editingId, setEditingId,
@@ -132,32 +187,17 @@ function TaskRow({
     <Card className={cn("glass border-border/50", isRec && "border-r-2 border-r-blue-400/60")}>
       <CardContent className="p-4">
         {!isRec && editingId === item.id ? (
-          <div className="space-y-3">
-            <Input value={editTitle} onChange={(e: any) => setEditTitle(e.target.value)} placeholder="العنوان" />
-            <Textarea value={editDesc} onChange={(e: any) => setEditDesc(e.target.value)} rows={2} className="resize-none text-sm" />
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs">المنفذ</Label>
-                <Select value={editAssignee} onValueChange={(v: any) => setEditAssignee(v)}>
-                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>{ASSIGNEES.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
-                </Select>
-                {editAssignee === "أخرى" && <Input value={editAssigneeOther} onChange={(e: any) => setEditAssigneeOther(e.target.value)} placeholder="اسم المنفذ" className="mt-1" />}
-              </div>
-              <div>
-                <Label className="text-xs">الحالة</Label>
-                <Select value={editStatus} onValueChange={(v: any) => setEditStatus(v)}>
-                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Input type="date" value={editDue} onChange={(e: any) => setEditDue(e.target.value)} />
-            <div className="flex gap-2 justify-end">
-              <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>إلغاء</Button>
-              <Button size="sm" onClick={() => updateTask.mutate({ id: item.id, title: editTitle, description: editDesc || undefined, assignee: editAssignee, assigneeOther: editAssigneeOther || undefined, status: editStatus, dueDate: editDue || undefined })} disabled={updateTask.isPending}>حفظ</Button>
-            </div>
-          </div>
+          <EditTaskForm
+            item={item}
+            editTitle={editTitle} setEditTitle={setEditTitle}
+            editDesc={editDesc} setEditDesc={setEditDesc}
+            editAssignee={editAssignee} setEditAssignee={setEditAssignee}
+            editAssigneeOther={editAssigneeOther} setEditAssigneeOther={setEditAssigneeOther}
+            editStatus={editStatus} setEditStatus={setEditStatus}
+            editDue={editDue} setEditDue={setEditDue}
+            updateTask={updateTask}
+            onCancel={() => setEditingId(null)}
+          />
         ) : (
           <>
             <div className="flex items-start gap-3">
