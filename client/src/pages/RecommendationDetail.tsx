@@ -522,33 +522,29 @@ export default function RecommendationDetail() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>المسؤول</Label>
-                    {(membersList ?? []).length > 0 ? (
-                      <div className="mt-1 space-y-1">
-                        <Select
-                          value={(membersList ?? []).some(m => m.name === editAssignee) ? editAssignee : "__custom__"}
-                          onValueChange={(v) => { if (v !== "__custom__") setEditAssignee(v); else setEditAssignee(""); }}
-                        >
-                          <SelectTrigger className="text-sm"><SelectValue placeholder="اختر مسؤول..." /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="">— بدون مسؤول</SelectItem>
-                            {(membersList ?? []).map(m => (
-                              <SelectItem key={m.id} value={m.name ?? ""}>{m.name}</SelectItem>
-                            ))}
-                            <SelectItem value="__custom__">✏️ كتابة اسم جديد</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        {(!(membersList ?? []).some(m => m.name === editAssignee) && editAssignee !== "") || (!(membersList ?? []).some(m => m.name === editAssignee) && editAssignee === "") ? (
-                          <Input
-                            value={editAssignee}
-                            onChange={(e) => setEditAssignee(e.target.value)}
-                            placeholder="اكتب اسم المسؤول"
-                            className="text-sm"
-                          />
-                        ) : null}
-                      </div>
-                    ) : (
-                      <Input value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className="mt-1" placeholder="اسم المسؤول" />
-                    )}
+                    <div className="mt-1 space-y-1">
+                      <Select
+                        value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(editAssignee) ? editAssignee : (editAssignee === "" ? "" : "__other__")}
+                        onValueChange={(v) => { if (v !== "__other__") setEditAssignee(v); else setEditAssignee(""); }}
+                      >
+                        <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">— بدون مسؤول</SelectItem>
+                          <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
+                          <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                          <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {!["عبدالله ناصر الشهري", "عبدالله زاهر الشهري", ""].includes(editAssignee) && (
+                        <Input
+                          value={editAssignee}
+                          onChange={(e) => setEditAssignee(e.target.value)}
+                          placeholder="اكتب اسم المسؤول"
+                          className="text-sm"
+                          autoFocus
+                        />
+                      )}
+                    </div>
                   </div>
                   <div>
                     <Label>تاريخ التسليم</Label>

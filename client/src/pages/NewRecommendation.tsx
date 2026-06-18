@@ -21,6 +21,8 @@ export default function NewRecommendation() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [assigneeOther, setAssigneeOther] = useState("");
+  const REC_ASSIGNEES = ["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"] as const;
   const [dueDate, setDueDate] = useState("");
 
   const { data: similar } = trpc.recommendations.checkSimilar.useQuery(
@@ -125,12 +127,37 @@ export default function NewRecommendation() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>المسؤول عن التنفيذ</Label>
-                <Input
-                  value={assignee}
-                  onChange={(e) => setAssignee(e.target.value)}
-                  placeholder="اسم المسؤول"
-                  className="mt-1"
-                />
+                <div className="mt-1 space-y-1">
+                  <Select
+                    value={REC_ASSIGNEES.includes(assignee as any) ? assignee : (assignee === "" ? "" : "__other__")}
+                    onValueChange={(v) => { if (v !== "__other__") { setAssignee(v); setAssigneeOther(""); } else { setAssignee(""); } }}
+                  >
+                    <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">— بدون مسؤول</SelectItem>
+                      <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
+                      <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                      <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {!REC_ASSIGNEES.includes(assignee as any) && assignee !== "" && (
+                    <Input
+                      value={assignee}
+                      onChange={(e) => setAssignee(e.target.value)}
+                      placeholder="اكتب اسم المسؤول"
+                      className="text-sm"
+                      autoFocus
+                    />
+                  )}
+                  {!REC_ASSIGNEES.includes(assignee as any) && assignee === "" && (
+                    <Input
+                      value={assigneeOther}
+                      onChange={(e) => { setAssigneeOther(e.target.value); setAssignee(e.target.value); }}
+                      placeholder="اكتب اسم المسؤول"
+                      className="text-sm"
+                    />
+                  )}
+                </div>
               </div>
               <div>
                 <Label>تاريخ التسليم</Label>
