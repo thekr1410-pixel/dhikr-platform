@@ -31,10 +31,10 @@ const statusMap: Record<string, { cls: string; icon: React.ElementType; label: s
 const MAX_MB = 30;
 
 // ===== ACHIEVEMENT CARD (grid item) =====
-function AchievementCard({ item, isRec }: { item: any; isRec: boolean }) {
+function AchievementCard({ item, isRec, isAuthenticated, onDelete }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void }) {
   return (
     <div className={cn(
-      "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+      "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg group",
       isRec
         ? "bg-gradient-to-br from-blue-50 to-blue-100/60 border border-blue-200"
         : "bg-gradient-to-br from-green-50 to-emerald-100/60 border border-green-200"
@@ -91,6 +91,17 @@ function AchievementCard({ item, isRec }: { item: any; isRec: boolean }) {
 
       {/* Star decoration */}
       <Sparkles size={14} className={cn("absolute bottom-3 left-3 opacity-30", isRec ? "text-blue-500" : "text-green-500")} />
+
+      {/* Delete button */}
+      {isAuthenticated && onDelete && (
+        <button
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
+          className="absolute top-2 left-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+          title="حذف"
+        >
+          <Trash2 size={13} />
+        </button>
+      )}
     </div>
   );
 }
@@ -316,6 +327,8 @@ export default function Tasks() {
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
   const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); } });
   const deleteAllTasks = trpc.deleteAll.tasks.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع المهام"); setConfirmDeleteAll(false); } });
+  const deleteRec = trpc.recommendations.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.recommendations.list.invalidate(); utils.dashboard.stats.invalidate(); utils.achievements.all.invalidate(); toast.success("تم حذف التوصية"); setConfirmDeleteRecId(null); } });
+  const [confirmDeleteRecId, setConfirmDeleteRecId] = useState<number | null>(null);
 
   const handleUploadFiles = async (taskId: number) => {
     if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف"); return; }
@@ -441,6 +454,14 @@ export default function Tasks() {
                     key={item.source === "recommendation" ? `rec-${item.recommendationId}` : `task-${item.id}`}
                     item={item}
                     isRec={item.source === "recommendation"}
+                    isAuthenticated={isAuthenticated}
+                    onDelete={() => {
+                      if (item.source === "recommendation") {
+                        setConfirmDeleteRecId(item.recommendationId);
+                      } else {
+                        setConfirmDeleteId(item.id);
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -517,6 +538,25 @@ export default function Tasks() {
                 <Button variant="outline" onClick={() => setConfirmDeleteAll(false)} disabled={deleteAllTasks.isPending}>إلغاء</Button>
                 <Button variant="destructive" onClick={() => deleteAllTasks.mutate()} disabled={deleteAllTasks.isPending} className="gap-1">
                   <Trash2 size={14} />{deleteAllTasks.isPending ? "جاري الحذف..." : "حذف"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+      {/* Confirm Delete Recommendation */}
+      {confirmDeleteRecId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-sm glass shadow-2xl">
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
+                <div><h3 className="font-bold">حذف التوصية</h3><p className="text-sm text-muted-foreground">سيتم حذف التوصية وشواهدها نهائياً.</p></div>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setConfirmDeleteRecId(null)}>إلغاء</Button>
+                <Button variant="destructive" onClick={() => deleteRec.mutate({ id: confirmDeleteRecId })} disabled={deleteRec.isPending} className="gap-1">
+                  <Trash2 size={14} />{deleteRec.isPending ? "جاري الحذف..." : "حذف"}
                 </Button>
               </div>
             </CardContent>
