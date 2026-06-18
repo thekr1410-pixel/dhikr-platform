@@ -34,6 +34,7 @@ export default function NewMeeting() {
   const [recommendations, setRecommendations] = useState<RecRow[]>([]);
   const [ideas, setIdeas] = useState<IdeaRow[]>([]);
 
+  const { data: membersList } = trpc.members.list.useQuery();
   const createMeeting = trpc.meetings.create.useMutation();
   const saveAttendance = trpc.meetings.saveAttendance.useMutation();
   const createAgenda = trpc.agenda.create.useMutation();
@@ -123,18 +124,65 @@ export default function NewMeeting() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2"><Users size={16} className="text-primary" />الحضور</CardTitle>
-              <Button size="sm" variant="outline" onClick={() => setAttendees([...attendees, { memberName: "", status: "حاضر" }])}><Plus size={14} className="ml-1" />إضافة</Button>
+              <div className="flex gap-2">
+                {/* Add all members at once */}
+                {(membersList ?? []).length > 0 && (
+                  <Button size="sm" variant="outline"
+                    className="gap-1 text-green-700 border-green-300 hover:bg-green-50 text-xs"
+                    onClick={() => {
+                      const existing = new Set(attendees.map(a => a.memberName));
+                      const toAdd = (membersList ?? []).filter(m => m.name && !existing.has(m.name));
+                      if (toAdd.length === 0) { toast.info("جميع الأعضاء مضافون بالفعل"); return; }
+                      setAttendees([...attendees.filter(a => a.memberName.trim()), ...toAdd.map(m => ({ memberName: m.name!, status: "حاضر" as const }))]);
+                    }}
+                  >
+                    ✓ تسجيل حضور الكل
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setAttendees([...attendees, { memberName: "", status: "حاضر" }])}><Plus size={14} className="ml-1" />إضافة</Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
             {attendees.map((att, idx) => (
               <div key={idx} className="flex items-center gap-2">
-                <Input value={att.memberName} onChange={(e) => { const u = [...attendees]; u[idx].memberName = e.target.value; setAttendees(u); }} placeholder="اسم العضو" className="flex-1" />
-                <Select value={att.status} onValueChange={(v) => { const u = [...attendees]; u[idx].status = v as any; setAttendees(u); }}>
-                  <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="حاضر">حاضر</SelectItem><SelectItem value="معتذر">معتذر</SelectItem><SelectItem value="غائب">غائب</SelectItem></SelectContent>
+                {/* Member dropdown */}
+                <Select
+                  value={att.memberName || "__empty__"}
+                  onValueChange={(v) => {
+                    const u = [...attendees];
+                    u[idx].memberName = v === "__empty__" ? "" : v === "__custom__" ? "" : v;
+                    setAttendees(u);
+                  }}
+                >
+                  <SelectTrigger className="flex-1 text-sm">
+                    <SelectValue placeholder="اختر عضو..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(membersList ?? []).map(m => (
+                      <SelectItem key={m.id} value={m.name ?? ""}>{m.name}</SelectItem>
+                    ))}
+                    <SelectItem value="__custom__">➕ كتابة اسم جديد</SelectItem>
+                  </SelectContent>
                 </Select>
-                <Button size="icon" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setAttendees(attendees.filter((_, i) => i !== idx))}><X size={16} /></Button>
+                {/* Show text input if custom name selected or no members in list */}
+                {(att.memberName === "" || !(membersList ?? []).some(m => m.name === att.memberName)) && (
+                  <Input
+                    value={att.memberName}
+                    onChange={(e) => { const u = [...attendees]; u[idx].memberName = e.target.value; setAttendees(u); }}
+                    placeholder="اكتب الاسم"
+                    className="flex-1 text-sm"
+                  />
+                )}
+                <Select value={att.status} onValueChange={(v) => { const u = [...attendees]; u[idx].status = v as any; setAttendees(u); }}>
+                  <SelectTrigger className="w-28 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="حاضر">حاضر</SelectItem>
+                    <SelectItem value="معتذر">معتذر</SelectItem>
+                    <SelectItem value="غائب">غائب</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button size="icon" variant="ghost" className="text-destructive hover:text-destructive shrink-0" onClick={() => setAttendees(attendees.filter((_, i) => i !== idx))}><X size={16} /></Button>
               </div>
             ))}
           </CardContent>
