@@ -484,3 +484,9 @@ export async function deleteAllTasks() {
   await db.delete(taskEvidences);
   return db.delete(tasks);
 }
+
+export async function deleteAttendanceRecord(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.delete(attendance).where(eq(attendance.id, id));
+}

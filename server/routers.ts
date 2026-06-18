@@ -18,6 +18,7 @@ import {
   deleteAllMeetings,
   deleteAllRecommendations,
   deleteAllTasks,
+  deleteAttendanceRecord,
   deleteEvidence,
   deleteIdea,
   deleteMeeting,
@@ -197,6 +198,35 @@ export const appRouter = router({
           input.attendees.map((a) => ({ ...a, meetingId: input.meetingId }))
         );
       }),
+    addAttendee: protectedProcedure
+      .input(z.object({
+        meetingId: z.number(),
+        memberName: z.string().min(1),
+        status: z.enum(["حاضر", "معتذر", "غائب"]),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await (await import("./db")).getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { attendance } = await import("../drizzle/schema");
+        return db.insert(attendance).values({ meetingId: input.meetingId, memberName: input.memberName, status: input.status });
+      }),
+    updateAttendee: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        memberName: z.string().optional(),
+        status: z.enum(["حاضر", "معتذر", "غائب"]).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await (await import("./db")).getDb();
+        if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+        const { attendance } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const { id, ...data } = input;
+        return db.update(attendance).set(data).where(eq(attendance.id, id));
+      }),
+    deleteAttendee: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => deleteAttendanceRecord(input.id)),
   }),
 
   // ===== AGENDA =====

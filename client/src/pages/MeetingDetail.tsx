@@ -18,6 +18,147 @@ import { toast } from "sonner";
 import { Link, useParams } from "wouter";
 import { exportToPDF, exportToWord } from "@/lib/exportMinutes";
 
+// ===== Attendance Section Component =====
+function AttendanceSection({
+  meetingId, attendance, isAuthenticated, onRefresh,
+}: {
+  meetingId: number;
+  attendance: { id: number; memberName: string; status: string }[];
+  isAuthenticated: boolean;
+  onRefresh: () => void;
+}) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newStatus, setNewStatus] = useState<"حاضر" | "معتذر" | "غائب">("حاضر");
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editStatus, setEditStatus] = useState<"حاضر" | "معتذر" | "غائب">("حاضر");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  const addAttendee = trpc.meetings.addAttendee.useMutation({
+    onSuccess: () => { onRefresh(); setShowAdd(false); setNewName(""); setNewStatus("حاضر"); toast.success("تمت الإضافة"); },
+    onError: () => toast.error("فشلت الإضافة"),
+  });
+  const updateAttendee = trpc.meetings.updateAttendee.useMutation({
+    onSuccess: () => { onRefresh(); setEditId(null); toast.success("تم التحديث"); },
+    onError: () => toast.error("فشل التحديث"),
+  });
+  const deleteAttendee = trpc.meetings.deleteAttendee.useMutation({
+    onSuccess: () => { onRefresh(); setConfirmDeleteId(null); toast.success("تم الحذف"); },
+    onError: () => toast.error("فشل الحذف"),
+  });
+
+  const presentCount = attendance.filter(a => a.status === "حاضر").length;
+
+  const statusColors: Record<string, string> = {
+    "حاضر": "bg-green-100 text-green-700",
+    "معتذر": "bg-yellow-100 text-yellow-700",
+    "غائب": "bg-red-100 text-red-700",
+  };
+
+  return (
+    <Card className="glass border-border/50">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Users size={16} className="text-primary" />الحضور
+            <div className="flex gap-2 mr-2 text-xs font-normal">
+              <span className="text-green-600">{presentCount} حاضر</span>
+              <span className="text-yellow-600">{attendance.filter(a => a.status === "معتذر").length} معتذر</span>
+              <span className="text-red-600">{attendance.filter(a => a.status === "غائب").length} غائب</span>
+            </div>
+          </CardTitle>
+          {isAuthenticated && (
+            <Button size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)} className="gap-1">
+              <Plus size={13} />إضافة عضو
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {/* Add form */}
+        {showAdd && (
+          <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">اسم العضو</Label>
+                <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="اسم العضو" className="mt-1 h-8 text-sm" />
+              </div>
+              <div>
+                <Label className="text-xs">الحالة</Label>
+                <Select value={newStatus} onValueChange={v => setNewStatus(v as any)}>
+                  <SelectTrigger className="mt-1 h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="حاضر">حاضر</SelectItem>
+                    <SelectItem value="معتذر">معتذر</SelectItem>
+                    <SelectItem value="غائب">غائب</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button size="sm" variant="outline" onClick={() => setShowAdd(false)}>إلغاء</Button>
+              <Button size="sm" onClick={() => { if (!newName.trim()) { toast.error("يرجى إدخال الاسم"); return; } addAttendee.mutate({ meetingId, memberName: newName.trim(), status: newStatus }); }} disabled={addAttendee.isPending} className="gap-1">
+                <Plus size={12} />إضافة
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Attendance list */}
+        {attendance.length === 0 && !showAdd ? (
+          <p className="text-sm text-muted-foreground text-center py-3">لم يتم تسجيل الحضور</p>
+        ) : (
+          <div className="space-y-1.5">
+            {attendance.map(att => (
+              <div key={att.id} className="flex items-center gap-2 group">
+                {editId === att.id ? (
+                  <>
+                    <Input value={editName} onChange={e => setEditName(e.target.value)} className="h-7 text-xs flex-1" />
+                    <Select value={editStatus} onValueChange={v => setEditStatus(v as any)}>
+                      <SelectTrigger className="h-7 text-xs w-24"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="حاضر">حاضر</SelectItem>
+                        <SelectItem value="معتذر">معتذر</SelectItem>
+                        <SelectItem value="غائب">غائب</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button size="sm" className="h-7 px-2 text-xs" onClick={() => updateAttendee.mutate({ id: att.id, memberName: editName, status: editStatus })} disabled={updateAttendee.isPending}><Save size={11} /></Button>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setEditId(null)}><X size={11} /></Button>
+                  </>
+                ) : (
+                  <>
+                    <span className={cn("text-xs px-3 py-1.5 rounded-full font-medium flex-1", statusColors[att.status])}>{att.memberName}</span>
+                    {isAuthenticated && (
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                        <button onClick={() => { setEditId(att.id); setEditName(att.memberName); setEditStatus(att.status as any); }} className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><Edit size={12} /></button>
+                        <button onClick={() => setConfirmDeleteId(att.id)} className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 size={12} /></button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Confirm delete */}
+        {confirmDeleteId && (
+          <div className="p-3 rounded-xl border border-destructive/30 bg-destructive/5 flex items-center justify-between gap-3">
+            <p className="text-sm text-destructive">حذف هذا العضو من سجل الحضور؟</p>
+            <div className="flex gap-2 shrink-0">
+              <Button size="sm" variant="outline" onClick={() => setConfirmDeleteId(null)}>إلغاء</Button>
+              <Button size="sm" variant="destructive" onClick={() => deleteAttendee.mutate({ id: confirmDeleteId })} disabled={deleteAttendee.isPending} className="gap-1">
+                <Trash2 size={12} />{deleteAttendee.isPending ? "جاري..." : "حذف"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 const statusColors: Record<string, string> = {
   "حاضر": "bg-green-100 text-green-700",
   "معتذر": "bg-yellow-100 text-yellow-700",
@@ -188,27 +329,12 @@ export default function MeetingDetail() {
         </div>
 
         {/* Attendance */}
-        <Card className="glass border-border/50">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Users size={16} className="text-primary" />الحضور
-              <div className="flex gap-2 mr-auto text-xs font-normal">
-                <span className="text-green-600">{presentCount} حاضر</span>
-                <span className="text-yellow-600">{attendance.filter((a) => a.status === "معتذر").length} معتذر</span>
-                <span className="text-red-600">{attendance.filter((a) => a.status === "غائب").length} غائب</span>
-              </div>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {attendance.length === 0 ? <p className="text-sm text-muted-foreground text-center py-3">لم يتم تسجيل الحضور</p> : (
-              <div className="flex flex-wrap gap-2">
-                {attendance.map((att) => (
-                  <span key={att.id} className={cn("text-xs px-3 py-1.5 rounded-full font-medium", statusColors[att.status])}>{att.memberName}</span>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <AttendanceSection
+          meetingId={meetingId}
+          attendance={attendance}
+          isAuthenticated={isAuthenticated}
+          onRefresh={() => utils.meetings.byId.invalidate({ id: meetingId })}
+        />
 
         {/* Topics (محاور الاجتماع) */}
         <Card className="glass border-border/50">
