@@ -1,5 +1,3 @@
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 
 export interface MinutesData {
   meeting: {
@@ -183,67 +181,45 @@ function buildMinutesHTML(data: MinutesData, logoDataURL: string, jamiaDataURL: 
   `;
 }
 
-// ─── PDF export via HTML→Canvas→PDF ─────────────────────────────────────────
+// ─── PDF export via browser print (supports Arabic + oklch natively) ────────
 export async function exportToPDF(data: MinutesData) {
-  // Pre-load images as base64 to avoid CORS issues
+  // Pre-load images as base64 to embed in print window
   const [logoDataURL, jamiaDataURL] = await Promise.all([
     imageToDataURL("/manus-storage/dhikr-platform-logo_38b47890.webp"),
     imageToDataURL("/manus-storage/dhikr-logo_8a42e3e4.webp"),
   ]);
   const html = buildMinutesHTML(data, logoDataURL, jamiaDataURL);
 
-  // Mount hidden container
-  const container = document.createElement("div");
-  container.style.cssText = "position:fixed;top:-9999px;left:-9999px;z-index:-1;";
-  container.innerHTML = html;
-  document.body.appendChild(container);
-
-  const el = container.querySelector("#minutes-print") as HTMLElement;
-
-  // Images are already base64 dataURLs — no CORS issue
-  const canvas = await html2canvas(el, {
-    scale: 2,
-    useCORS: false,
-    allowTaint: false,
-    backgroundColor: "#ffffff",
-    logging: false,
-  });
-
-  document.body.removeChild(container);
-
-  const imgData = canvas.toDataURL("image/jpeg", 0.95);
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-
-  const pageW = pdf.internal.pageSize.getWidth();
-  const pageH = pdf.internal.pageSize.getHeight();
-  const imgW = pageW;
-  const imgH = (canvas.height * imgW) / canvas.width;
-
-  let yPos = 0;
-  let remaining = imgH;
-
-  while (remaining > 0) {
-    const sliceH = Math.min(remaining, pageH);
-    const srcY = yPos * (canvas.height / imgH);
-    const srcH = sliceH * (canvas.height / imgH);
-
-    // Crop canvas slice
-    const sliceCanvas = document.createElement("canvas");
-    sliceCanvas.width = canvas.width;
-    sliceCanvas.height = srcH;
-    const sliceCtx = sliceCanvas.getContext("2d")!;
-    sliceCtx.drawImage(canvas, 0, srcY, canvas.width, srcH, 0, 0, canvas.width, srcH);
-    const sliceData = sliceCanvas.toDataURL("image/jpeg", 0.95);
-
-    if (yPos > 0) pdf.addPage();
-    pdf.addImage(sliceData, "JPEG", 0, 0, imgW, sliceH);
-
-    yPos += sliceH;
-    remaining -= sliceH;
+  const printWindow = window.open("", "_blank", "width=900,height=700");
+  if (!printWindow) {
+    throw new Error("يرجى السماح بالنوافذ المنبثقة لتصدير PDF");
   }
 
-  const fileName = `محضر-${data.meeting.title}-${new Date(data.meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.pdf`;
-  pdf.save(fileName);
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html dir="rtl" lang="ar">
+    <head>
+      <meta charset="utf-8" />
+      <title>محضر-${data.meeting.title}</title>
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #ffffff; }
+        @page { size: A4; margin: 0; }
+        @media print {
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+        #minutes-print { width: 100% !important; }
+      </style>
+    </head>
+    <body>${html}</body>
+    </html>
+  `);
+  printWindow.document.close();
+
+  // Wait for images then trigger print
+  await new Promise((r) => setTimeout(r, 600));
+  printWindow.focus();
+  printWindow.print();
 }
 
 // ─── Word export — keep existing docx approach ──────────────────────────────
