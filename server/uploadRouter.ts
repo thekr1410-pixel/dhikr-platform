@@ -3,6 +3,7 @@ import multer from "multer";
 import { createEvidence, createTaskEvidence } from "./db";
 import { storagePut } from "./storage";
 import { verifySession } from "./_core/context";
+import { updateRecommendation } from "./db";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -77,6 +78,9 @@ export function registerUploadRoutes(app: Router | any) {
           });
           results.push({ name: displayName, url });
         }
+
+        // Auto-advance recommendation to إنجاز (stage 6)
+        await updateRecommendation(recommendationId, { journeyStage: 6, status: "منجزة" });
 
         return res.json({ success: true, count: results.length, files: results });
       } catch (err: any) {

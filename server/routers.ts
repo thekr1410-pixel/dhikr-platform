@@ -306,10 +306,13 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ input, ctx }) => {
+        // Auto-set journeyStage: 3 (تكليف) if assignee provided, else 2 (توصية)
+        const journeyStage = input.assignee?.trim() ? 3 : 2;
         return createRecommendation({
           ...input,
           dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
           createdBy: ctx.user.id,
+          journeyStage,
         });
       }),
     update: protectedProcedure
@@ -339,9 +342,19 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         const { id, dueDate, ...rest } = input;
+        // Auto-advance journeyStage when assignee is set (if not already past stage 3)
+        let autoJourneyStage: number | undefined;
+        if (rest.assignee !== undefined && rest.journeyStage === undefined) {
+          // Get current rec to check stage
+          const current = await getRecommendationById(id);
+          if (current && (current.journeyStage ?? 2) < 3 && rest.assignee?.trim()) {
+            autoJourneyStage = 3; // تكليف
+          }
+        }
         return updateRecommendation(id, {
           ...rest,
           ...(dueDate !== undefined ? { dueDate: dueDate ? new Date(dueDate) : undefined } : {}),
+          ...(autoJourneyStage !== undefined ? { journeyStage: autoJourneyStage } : {}),
         });
       }),
     checkSimilar: publicProcedure
@@ -375,7 +388,10 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ input }) => {
-        return createEvidence(input);
+        await createEvidence(input);
+        // Auto-advance to إنجاز (stage 6) and mark as منجزة
+        await updateRecommendation(input.recommendationId, { journeyStage: 6, status: "منجزة" });
+        return { success: true };
       }),
     uploadFile: protectedProcedure
       .input(
@@ -398,6 +414,8 @@ export const appRouter = router({
           url,
           fileKey: key,
         });
+        // Auto-advance to إنجاز (stage 6) and mark as منجزة
+        await updateRecommendation(input.recommendationId, { journeyStage: 6, status: "منجزة" });
         return { url, key };
       }),
     delete: protectedProcedure
