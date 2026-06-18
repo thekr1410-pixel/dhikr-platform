@@ -32,7 +32,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useLocation } from "wouter";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
 
@@ -84,6 +84,59 @@ export default function RecommendationDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { data, isLoading } = trpc.recommendations.byId.useQuery({ id: recId });
+
+  // تنبيه تلقائي عند فتح التوصية
+  useEffect(() => {
+    if (!data?.recommendation) return;
+    const rec = data.recommendation;
+    // لا تنبيه للتوصيات المنجزة أو الملغاة
+    if (rec.status === "منجزة" || rec.status === "ملغاة") return;
+    if (!rec.dueDate) return;
+
+    const now = new Date();
+    const due = new Date(rec.dueDate);
+    const diffDays = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) {
+      // متأخرة
+      const overdueDays = Math.abs(diffDays);
+      setTimeout(() => {
+        toast(
+          <div className="flex items-start gap-3" dir="rtl">
+            <div className="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center shrink-0">
+              <span className="text-lg">⚠️</span>
+            </div>
+            <div>
+              <p className="font-bold text-sm text-red-800">توصية متأخرة!</p>
+              <p className="text-xs text-red-700 mt-0.5">تجاوز موعد الاستحقاق بـ {overdueDays} يوم{overdueDays > 1 ? "اً" : ""} — يرجى المتابعة العاجلة</p>
+            </div>
+          </div>,
+          { duration: 6000, style: { background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "12px" } }
+        );
+      }, 800);
+    } else if (diffDays <= 3) {
+      // قريب جداً (3 أيام أو أقل)
+      setTimeout(() => {
+        toast(
+          <div className="flex items-start gap-3" dir="rtl">
+            <div className="w-9 h-9 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
+              <span className="text-lg">⏰</span>
+            </div>
+            <div>
+              <p className="font-bold text-sm text-orange-800">اقترب موعد الاستحقاق</p>
+              <p className="text-xs text-orange-700 mt-0.5">
+                {diffDays === 0
+                  ? "موعد الاستحقاق اليوم — تأكد من التنفيذ"
+                  : `متبقي ${diffDays} يوم${diffDays > 1 ? "اً" : ""} فقط على موعد الاستحقاق`
+                }
+              </p>
+            </div>
+          </div>,
+          { duration: 5000, style: { background: "#fff7ed", border: "1px solid #fdba74", borderRadius: "12px" } }
+        );
+      }, 800);
+    }
+  }, [data?.recommendation?.id]);
 
   const updateRec = trpc.recommendations.update.useMutation({
     onSuccess: (_, variables) => {
