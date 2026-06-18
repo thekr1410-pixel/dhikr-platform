@@ -129,12 +129,16 @@ export default function NewRecommendation() {
                 <Label>المسؤول عن التنفيذ</Label>
                 <div className="mt-1 space-y-1">
                   <Select
-                    value={REC_ASSIGNEES.includes(assignee as any) ? assignee : (assignee === "" ? "" : "__other__")}
-                    onValueChange={(v) => { if (v !== "__other__") { setAssignee(v); setAssigneeOther(""); } else { setAssignee(""); } }}
+                    value={REC_ASSIGNEES.includes(assignee as any) ? assignee : (assignee === "" ? "__none__" : "__other__")}
+                    onValueChange={(v) => {
+                      if (v === "__none__") { setAssignee(""); setAssigneeOther(""); }
+                      else if (v === "__other__") { setAssignee(""); }
+                      else { setAssignee(v); setAssigneeOther(""); }
+                    }}
                   >
                     <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">— بدون مسؤول</SelectItem>
+                      <SelectItem value="__none__">— بدون مسؤول</SelectItem>
                       <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
                       <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
                       <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>

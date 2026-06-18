@@ -524,12 +524,16 @@ export default function RecommendationDetail() {
                     <Label>المسؤول</Label>
                     <div className="mt-1 space-y-1">
                       <Select
-                        value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(editAssignee) ? editAssignee : (editAssignee === "" ? "" : "__other__")}
-                        onValueChange={(v) => { if (v !== "__other__") setEditAssignee(v); else setEditAssignee(""); }}
+                        value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(editAssignee) ? editAssignee : (editAssignee === "" ? "__none__" : "__other__")}
+                        onValueChange={(v) => {
+                          if (v === "__none__") setEditAssignee("");
+                          else if (v === "__other__") setEditAssignee("");
+                          else setEditAssignee(v);
+                        }}
                       >
                         <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">— بدون مسؤول</SelectItem>
+                          <SelectItem value="__none__">— بدون مسؤول</SelectItem>
                           <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
                           <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
                           <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>
