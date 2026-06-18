@@ -86,10 +86,26 @@ export default function RecommendationDetail() {
   const { data, isLoading } = trpc.recommendations.byId.useQuery({ id: recId });
 
   const updateRec = trpc.recommendations.update.useMutation({
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       utils.recommendations.byId.invalidate({ id: recId });
       utils.dashboard.stats.invalidate();
-      toast.success("تم التحديث");
+      // Show special toast if assignee was just set (triggers تكليف)
+      if (variables.assignee?.trim()) {
+        toast(
+          <div className="flex items-start gap-3 rtl" dir="rtl">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+              <span className="text-lg">📋</span>
+            </div>
+            <div>
+              <p className="font-bold text-sm text-amber-800">تم التكليف بنجاح</p>
+              <p className="text-xs text-amber-700 mt-0.5">رحلة الإنجاز انتقلت إلى “تكليف” — المسؤول: {variables.assignee}</p>
+            </div>
+          </div>,
+          { duration: 4000, style: { background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: "12px" } }
+        );
+      } else {
+        toast.success("تم التحديث");
+      }
       setEditing(false);
     },
   });
@@ -104,7 +120,20 @@ export default function RecommendationDetail() {
   const createEvidence = trpc.evidences.create.useMutation({
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
-      toast.success("تمت إضافة الشاهد");
+      utils.dashboard.stats.invalidate();
+      utils.achievements.all.invalidate();
+      toast(
+        <div className="flex items-start gap-3" dir="rtl">
+          <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
+            <span className="text-lg">🏆</span>
+          </div>
+          <div>
+            <p className="font-bold text-sm text-green-800">تم الإنجاز!</p>
+            <p className="text-xs text-green-700 mt-0.5">رحلة الإنجاز اكتملت — التوصية أصبحت “منجزة” بعد إضافة الشاهد</p>
+          </div>
+        </div>,
+        { duration: 5000, style: { background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "12px" } }
+      );
       resetEvidenceForm();
     },
   });
@@ -122,7 +151,20 @@ export default function RecommendationDetail() {
   const uploadFile = trpc.evidences.uploadFile.useMutation({
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
-      toast.success("تم رفع الملف وإضافته كشاهد");
+      utils.dashboard.stats.invalidate();
+      utils.achievements.all.invalidate();
+      toast(
+        <div className="flex items-start gap-3" dir="rtl">
+          <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
+            <span className="text-lg">🏆</span>
+          </div>
+          <div>
+            <p className="font-bold text-sm text-green-800">تم الإنجاز!</p>
+            <p className="text-xs text-green-700 mt-0.5">رحلة الإنجاز اكتملت — التوصية أصبحت “منجزة” بعد رفع الشاهد</p>
+          </div>
+        </div>,
+        { duration: 5000, style: { background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "12px" } }
+      );
       resetEvidenceForm();
     },
     onError: (err) => {
