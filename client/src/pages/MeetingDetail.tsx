@@ -28,15 +28,19 @@ function AttendanceSection({
   onRefresh: () => void;
 }) {
   const [showAdd, setShowAdd] = useState(false);
-  const [newName, setNewName] = useState("");
+  const [selectedMember, setSelectedMember] = useState("");
+  const [customName, setCustomName] = useState("");
   const [newStatus, setNewStatus] = useState<"حاضر" | "معتذر" | "غائب">("حاضر");
   const [editId, setEditId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editStatus, setEditStatus] = useState<"حاضر" | "معتذر" | "غائب">("حاضر");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
+  // Fetch members list for dropdown
+  const { data: membersList } = trpc.members.list.useQuery();
+
   const addAttendee = trpc.meetings.addAttendee.useMutation({
-    onSuccess: () => { onRefresh(); setShowAdd(false); setNewName(""); setNewStatus("حاضر"); toast.success("تمت الإضافة"); },
+    onSuccess: () => { onRefresh(); setShowAdd(false); setSelectedMember(""); setCustomName(""); setNewStatus("حاضر"); toast.success("تمت الإضافة"); },
     onError: () => toast.error("فشلت الإضافة"),
   });
   const updateAttendee = trpc.meetings.updateAttendee.useMutation({
@@ -54,6 +58,18 @@ function AttendanceSection({
     "حاضر": "bg-green-100 text-green-700",
     "معتذر": "bg-yellow-100 text-yellow-700",
     "غائب": "bg-red-100 text-red-700",
+  };
+
+  // Already-added names to exclude from dropdown
+  const addedNames = new Set(attendance.map(a => a.memberName));
+
+  // Available members not yet added
+  const availableMembers = (membersList ?? []).filter(m => !addedNames.has(m.name ?? ""));
+
+  const handleAdd = () => {
+    const name = selectedMember === "__custom__" ? customName.trim() : selectedMember.trim();
+    if (!name) { toast.error("يرجى اختيار اسم العضو"); return; }
+    addAttendee.mutate({ meetingId, memberName: name, status: newStatus });
   };
 
   return (
@@ -81,8 +97,27 @@ function AttendanceSection({
           <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label className="text-xs">اسم العضو</Label>
-                <Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="اسم العضو" className="mt-1 h-8 text-sm" />
+                <Label className="text-xs">اختر العضو</Label>
+                <Select value={selectedMember} onValueChange={v => { setSelectedMember(v); if (v !== "__custom__") setCustomName(""); }}>
+                  <SelectTrigger className="mt-1 h-8 text-sm">
+                    <SelectValue placeholder="اختر من القائمة..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableMembers.map(m => (
+                      <SelectItem key={m.id} value={m.name ?? ""}>{m.name}</SelectItem>
+                    ))}
+                    <SelectItem value="__custom__">➕ إضافة اسم جديد</SelectItem>
+                  </SelectContent>
+                </Select>
+                {selectedMember === "__custom__" && (
+                  <Input
+                    value={customName}
+                    onChange={e => setCustomName(e.target.value)}
+                    placeholder="اكتب الاسم"
+                    className="mt-1 h-8 text-sm"
+                    autoFocus
+                  />
+                )}
               </div>
               <div>
                 <Label className="text-xs">الحالة</Label>
@@ -97,8 +132,8 @@ function AttendanceSection({
               </div>
             </div>
             <div className="flex gap-2 justify-end">
-              <Button size="sm" variant="outline" onClick={() => setShowAdd(false)}>إلغاء</Button>
-              <Button size="sm" onClick={() => { if (!newName.trim()) { toast.error("يرجى إدخال الاسم"); return; } addAttendee.mutate({ meetingId, memberName: newName.trim(), status: newStatus }); }} disabled={addAttendee.isPending} className="gap-1">
+              <Button size="sm" variant="outline" onClick={() => { setShowAdd(false); setSelectedMember(""); setCustomName(""); }}>إلغاء</Button>
+              <Button size="sm" onClick={handleAdd} disabled={addAttendee.isPending} className="gap-1">
                 <Plus size={12} />إضافة
               </Button>
             </div>
