@@ -34,6 +34,7 @@ import {
 import { useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
+import { playCelebrationSound, playWarningSound } from "@/lib/celebrationSound";
 import { Link, useParams } from "wouter";
 
 const JOURNEY_STEPS = [
@@ -113,10 +114,12 @@ export default function RecommendationDetail() {
           </div>,
           { duration: 6000, style: { background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "12px" } }
         );
+        playWarningSound();
       }, 800);
     } else if (diffDays <= 3) {
       // قريب جداً (3 أيام أو أقل)
       setTimeout(() => {
+        playWarningSound();
         toast(
           <div className="flex items-start gap-3" dir="rtl">
             <div className="w-9 h-9 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
@@ -175,6 +178,7 @@ export default function RecommendationDetail() {
       utils.recommendations.byId.invalidate({ id: recId });
       utils.dashboard.stats.invalidate();
       utils.achievements.all.invalidate();
+      playCelebrationSound();
       toast(
         <div className="flex items-start gap-3" dir="rtl">
           <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
@@ -206,6 +210,7 @@ export default function RecommendationDetail() {
       utils.recommendations.byId.invalidate({ id: recId });
       utils.dashboard.stats.invalidate();
       utils.achievements.all.invalidate();
+      playCelebrationSound();
       toast(
         <div className="flex items-start gap-3" dir="rtl">
           <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
