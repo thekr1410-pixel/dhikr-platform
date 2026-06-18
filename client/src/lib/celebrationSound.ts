@@ -2,7 +2,12 @@
  * Plays a gentle celebratory chime using the Web Audio API.
  * No external files needed — pure synthesized sound.
  */
+function isSoundEnabled(): boolean {
+  try { return localStorage.getItem("dhikr_sound") !== "off"; } catch { return true; }
+}
+
 export function playCelebrationSound() {
+  if (!isSoundEnabled()) return;
   try {
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
 
@@ -44,6 +49,7 @@ export function playCelebrationSound() {
  * Plays a soft two-tone alert for warnings (lower, gentler).
  */
 export function playWarningSound() {
+  if (!isSoundEnabled()) return;
   try {
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     const notes = [440, 370]; // A4 → F#4 (descending = warning feel)
