@@ -314,7 +314,7 @@ export async function exportToWord(data: MinutesData) {
     recommendations.forEach((r, i) => {
       children.push(body(`${i + 1}. ${r.title}`, true));
       if (r.assignee) children.push(body(`    المسؤول: ${r.assignee}`));
-      if (r.dueDate) children.push(body(`    الاستحقاق: ${new Date(r.dueDate).toLocaleDateString("ar-SA")}`));
+      if (r.dueDate) children.push(body(`    التسليم: ${new Date(r.dueDate).toLocaleDateString("ar-SA")}`));
       children.push(body(`    الحالة: ${r.status}`));
     });
     children.push(divider());

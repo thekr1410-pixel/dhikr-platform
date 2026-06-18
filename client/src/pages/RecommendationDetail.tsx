@@ -109,7 +109,7 @@ export default function RecommendationDetail() {
             </div>
             <div>
               <p className="font-bold text-sm text-red-800">توصية متأخرة!</p>
-              <p className="text-xs text-red-700 mt-0.5">تجاوز موعد الاستحقاق بـ {overdueDays} يوم{overdueDays > 1 ? "اً" : ""} — يرجى المتابعة العاجلة</p>
+              <p className="text-xs text-red-700 mt-0.5">تجاوز موعد التسليم بـ {overdueDays} يوم{overdueDays > 1 ? "اً" : ""} — يرجى المتابعة العاجلة</p>
             </div>
           </div>,
           { duration: 6000, style: { background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "12px" } }
@@ -126,11 +126,11 @@ export default function RecommendationDetail() {
               <span className="text-lg">⏰</span>
             </div>
             <div>
-              <p className="font-bold text-sm text-orange-800">اقترب موعد الاستحقاق</p>
+              <p className="font-bold text-sm text-orange-800">اقترب موعد التسليم</p>
               <p className="text-xs text-orange-700 mt-0.5">
                 {diffDays === 0
-                  ? "موعد الاستحقاق اليوم — تأكد من التنفيذ"
-                  : `متبقي ${diffDays} يوم${diffDays > 1 ? "اً" : ""} فقط على موعد الاستحقاق`
+                  ? "موعد التسليم اليوم — تأكد من التنفيذ"
+                  : `متبقي ${diffDays} يوم${diffDays > 1 ? "اً" : ""} فقط على موعد التسليم`
                 }
               </p>
             </div>
@@ -540,7 +540,7 @@ export default function RecommendationDetail() {
                     <Input value={editAssignee} onChange={(e) => setEditAssignee(e.target.value)} className="mt-1" />
                   </div>
                   <div>
-                    <Label>تاريخ الاستحقاق</Label>
+                    <Label>تاريخ التسليم</Label>
                     <Input type="date" value={editDue} onChange={(e) => setEditDue(e.target.value)} className="mt-1" />
                   </div>
                 </div>

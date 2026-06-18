@@ -133,7 +133,7 @@ export default function NewRecommendation() {
                 />
               </div>
               <div>
-                <Label>تاريخ الاستحقاق</Label>
+                <Label>تاريخ التسليم</Label>
                 <Input
                   type="date"
                   value={dueDate}

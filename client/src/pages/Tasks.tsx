@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
-  Award, Calendar, CheckCircle2, ChevronDown, ChevronUp,
+  AlertCircle, Award, Calendar, CheckCircle2, ChevronDown, ChevronUp,
   Clock, Edit, ExternalLink, FileText, Loader2, Plus, Save,
   Sparkles, Star, Trash2, Upload, User, X, Zap,
 } from "lucide-react";
@@ -182,7 +182,25 @@ function TaskRow({
                 </div>
                 <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1"><User size={11} />{getAssigneeName(item)}</span>
-                  {item.dueDate && <span className="flex items-center gap-1"><Calendar size={11} />{new Date(item.dueDate).toLocaleDateString("ar-SA")}</span>}
+                  {item.dueDate && (() => {
+                    const due = new Date(item.dueDate);
+                    const now = new Date();
+                    const isOverdue = due < now && item.status !== "تم الإنجاز" && item.status !== "ملغاة";
+                    const diffDays = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                    const isUrgent = diffDays >= 0 && diffDays <= 3 && item.status !== "تم الإنجاز" && item.status !== "ملغاة";
+                    return (
+                      <span className={cn(
+                        "flex items-center gap-1 font-medium",
+                        isOverdue ? "text-red-600" : isUrgent ? "text-orange-500" : ""
+                      )}>
+                        {isOverdue && <AlertCircle size={11} className="text-red-500" />}
+                        <Calendar size={11} />
+                        {due.toLocaleDateString("ar-SA")}
+                        {isOverdue && <span className="text-red-500">· متأخر {Math.abs(diffDays)} ي</span>}
+                        {isUrgent && !isOverdue && <span className="text-orange-500">· {diffDays === 0 ? "اليوم" : `بعد ${diffDays} ي`}</span>}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {item.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{item.description}</p>}
               </div>
@@ -370,7 +388,7 @@ export default function Tasks() {
                   {assignee === "أخرى" && <Input value={assigneeOther} onChange={(e) => setAssigneeOther(e.target.value)} placeholder="اسم المنفذ" className="mt-1" />}
                 </div>
                 <div>
-                  <Label className="text-xs">تاريخ الاستحقاق</Label>
+                  <Label className="text-xs">تاريخ التسليم</Label>
                   <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1" />
                 </div>
               </div>

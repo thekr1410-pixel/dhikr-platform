@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { Calendar, FileText, Plus, Search, Trash2, User } from "lucide-react";
+import { AlertCircle, Calendar, FileText, Plus, Search, Trash2, User } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -119,7 +119,25 @@ export default function Recommendations() {
                         {rec.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-1">{rec.description}</p>}
                         <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-muted-foreground">
                           {rec.assignee && <span className="flex items-center gap-1"><User size={11} />{rec.assignee}</span>}
-                          {rec.dueDate && <span className="flex items-center gap-1"><Calendar size={11} />{new Date(rec.dueDate).toLocaleDateString("ar-SA")}</span>}
+                          {rec.dueDate && (() => {
+                            const due = new Date(rec.dueDate);
+                            const now = new Date();
+                            const isOverdue = due < now && rec.status !== "منجزة" && rec.status !== "ملغاة";
+                            const diffDays = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                            const isUrgent = diffDays >= 0 && diffDays <= 3 && rec.status !== "منجزة" && rec.status !== "ملغاة";
+                            return (
+                              <span className={cn(
+                                "flex items-center gap-1 font-medium",
+                                isOverdue ? "text-red-600" : isUrgent ? "text-orange-500" : ""
+                              )}>
+                                {isOverdue && <AlertCircle size={11} className="text-red-500" />}
+                                <Calendar size={11} />
+                                {due.toLocaleDateString("ar-SA")}
+                                {isOverdue && <span className="text-red-500">· متأخرة {Math.abs(diffDays)} ي</span>}
+                                {isUrgent && !isOverdue && <span className="text-orange-500">· {diffDays === 0 ? "اليوم" : `بعد ${diffDays} ي`}</span>}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </a>
                     </Link>
