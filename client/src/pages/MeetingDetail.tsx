@@ -11,7 +11,7 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft, BookOpen, Calendar, CheckCircle2, ChevronDown, ClipboardList,
-  Clock, Download, Edit, FileText, Plus, Save, Sparkles, Trash2, User, Users, X,
+  Clock, Download, Edit, FileText, Loader2, Plus, Save, Sparkles, Trash2, User, Users, X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -72,6 +72,27 @@ function AttendanceSection({
     addAttendee.mutate({ meetingId, memberName: name, status: newStatus });
   };
 
+  const [addingAll, setAddingAll] = useState(false);
+
+  const handleAddAll = async () => {
+    const remaining = availableMembers.filter(m => m.name?.trim());
+    if (remaining.length === 0) {
+      toast.info("جميع الأعضاء مسجّلون بالفعل");
+      return;
+    }
+    setAddingAll(true);
+    try {
+      for (const m of remaining) {
+        await addAttendee.mutateAsync({ meetingId, memberName: m.name!, status: "حاضر" });
+      }
+      toast.success(`تمت إضافة ${remaining.length} عضو${remaining.length > 1 ? "اً" : ""} بحالة حاضر`);
+    } catch {
+      toast.error("حدث خطأ أثناء الإضافة");
+    } finally {
+      setAddingAll(false);
+    }
+  };
+
   return (
     <Card className="glass border-border/50">
       <CardHeader className="pb-3">
@@ -85,9 +106,26 @@ function AttendanceSection({
             </div>
           </CardTitle>
           {isAuthenticated && (
-            <Button size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)} className="gap-1">
-              <Plus size={13} />إضافة عضو
-            </Button>
+            <div className="flex gap-2">
+              {availableMembers.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddAll}
+                  disabled={addingAll}
+                  className="gap-1 text-green-700 border-green-300 hover:bg-green-50"
+                >
+                  {addingAll ? (
+                    <><Loader2 size={13} className="animate-spin" />جاري...</>
+                  ) : (
+                    <><CheckCircle2 size={13} />تسجيل حضور الكل ({availableMembers.length})</>
+                  )}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)} className="gap-1">
+                <Plus size={13} />إضافة عضو
+              </Button>
+            </div>
           )}
         </div>
       </CardHeader>
