@@ -2,7 +2,6 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { cn } from "@/lib/utils";
 import {
-  Archive,
   BarChart3,
   BookOpen,
   CheckSquare,
@@ -14,6 +13,7 @@ import {
   Menu,
   Search,
   Settings,
+  Shield,
   Users,
   X,
 } from "lucide-react";
@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { href: "/recommendations", icon: BarChart3, label: "التوصيات" },
   { href: "/tasks", icon: CheckSquare, label: "مهام ذِكر" },
   { href: "/ideas", icon: Lightbulb, label: "بنك الأفكار" },
-  { href: "/archive", icon: Archive, label: "الأرشيف" },
+  { href: "/archive", icon: Shield, label: "الشواهد" },
   { href: "/stats", icon: BarChart3, label: "المؤشرات" },
   { href: "/members", icon: Users, label: "الأعضاء" },
 ];
