@@ -344,6 +344,13 @@ export default function Tasks() {
   const [assigneeOther, setAssigneeOther] = useState("");
   const [dueDate, setDueDate] = useState("");
 
+  // New task evidence state
+  const [newTaskFiles, setNewTaskFiles] = useState<File[]>([]);
+  const [newTaskLinks, setNewTaskLinks] = useState<{name: string; url: string}[]>([]);
+  const [showNewTaskEvidence, setShowNewTaskEvidence] = useState(false);
+  const [newTaskEvidenceMode, setNewTaskEvidenceMode] = useState<"file" | "link">("file");
+  const newTaskFileInputRef = useRef<HTMLInputElement>(null);
+
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editAssignee, setEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
@@ -361,7 +368,36 @@ export default function Tasks() {
 
   const { data: allItems, isLoading } = trpc.tasks.list.useQuery({});
 
-  const createTask = trpc.tasks.create.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تمت إضافة المهمة"); setShowForm(false); setTitle(""); setDesc(""); setAssignee("عبدالله زاهر الشهري"); setAssigneeOther(""); setDueDate(""); } });
+  const createTask = trpc.tasks.create.useMutation({
+    onSuccess: async (result: any) => {
+      const newId = result?.insertId;
+      // Upload files if any
+      if (newId && newTaskFiles.length > 0) {
+        const formData = new FormData();
+        newTaskFiles.forEach(f => formData.append("files", f));
+        try {
+          await fetch(`/api/upload/task-evidence/${newId}`, { method: "POST", body: formData });
+        } catch {}
+      }
+      // Add links if any
+      if (newId && newTaskLinks.length > 0) {
+        for (const link of newTaskLinks.filter(l => l.name.trim() && l.url.trim())) {
+          try {
+            await fetch("/api/trpc/tasks.createEvidence", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ json: { taskId: newId, type: "رابط", name: link.name, url: link.url } }),
+            });
+          } catch {}
+        }
+      }
+      utils.tasks.list.invalidate();
+      utils.dashboard.stats.invalidate();
+      toast.success("تمت إضافة المهمة");
+      setShowForm(false); setTitle(""); setDesc(""); setAssignee("عبدالله زاهر الشهري"); setAssigneeOther(""); setDueDate("");
+      setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false);
+    }
+  });
   const updateTask = trpc.tasks.update.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم التحديث"); setEditingId(null); } });
   const deleteTask = trpc.tasks.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم الحذف"); setConfirmDeleteId(null); } });
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
@@ -445,8 +481,79 @@ export default function Tasks() {
                   <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1" />
                 </div>
               </div>
+              {/* Evidences — optional */}
+              <div className="border border-border/40 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowNewTaskEvidence(!showNewTaskEvidence)}
+                  className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                >
+                  <span className="flex items-center gap-1.5"><Award size={13} />الشواهد (اختياري) {(newTaskFiles.length + newTaskLinks.filter(l => l.name.trim()).length) > 0 && <span className="bg-primary/10 text-primary px-1.5 rounded-full">{newTaskFiles.length + newTaskLinks.filter(l => l.name.trim()).length}</span>}</span>
+                  {showNewTaskEvidence ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+                {showNewTaskEvidence && (
+                  <div className="p-3 border-t border-border/40 space-y-3 bg-muted/20">
+                    <div className="flex gap-2">
+                      {(["file", "link"] as const).map(m => (
+                        <button key={m} type="button" onClick={() => setNewTaskEvidenceMode(m)}
+                          className={cn("text-xs px-2.5 py-1 rounded-lg font-medium transition-all",
+                            newTaskEvidenceMode === m ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"
+                          )}>{m === "file" ? "رفع ملف" : "رابط"}
+                        </button>
+                      ))}
+                    </div>
+                    {newTaskEvidenceMode === "file" ? (
+                      <>
+                        <div
+                          className="border-2 border-dashed border-primary/30 rounded-xl p-4 text-center cursor-pointer hover:border-primary/60 transition-all"
+                          onClick={() => newTaskFileInputRef.current?.click()}
+                        >
+                          <Upload size={18} className="mx-auto mb-1 text-primary/50" />
+                          <p className="text-xs text-muted-foreground">اضغط لاختيار ملف أو أكثر (PDF, Word, صور)</p>
+                          <input
+                            ref={newTaskFileInputRef}
+                            type="file" className="hidden" multiple
+                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
+                            onChange={(e) => {
+                              const files = Array.from(e.target.files ?? []).filter(f => f.size / 1024 / 1024 <= 30);
+                              setNewTaskFiles(p => [...p, ...files]);
+                              e.target.value = "";
+                            }}
+                          />
+                        </div>
+                        {newTaskFiles.length > 0 && (
+                          <div className="space-y-1">
+                            {newTaskFiles.map((f, i) => (
+                              <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border text-xs">
+                                <FileText size={11} className="text-primary shrink-0" />
+                                <span className="flex-1 truncate">{f.name}</span>
+                                <span className="text-muted-foreground shrink-0">{(f.size/1024/1024).toFixed(1)}MB</span>
+                                <button type="button" onClick={() => setNewTaskFiles(newTaskFiles.filter((_, j) => j !== i))}><X size={11} /></button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {newTaskLinks.map((link, i) => (
+                          <div key={i} className="flex gap-2 items-center">
+                            <Input value={link.name} onChange={e => { const l = [...newTaskLinks]; l[i].name = e.target.value; setNewTaskLinks(l); }} placeholder="اسم الشاهد" className="h-7 text-xs flex-1" />
+                            <Input value={link.url} onChange={e => { const l = [...newTaskLinks]; l[i].url = e.target.value; setNewTaskLinks(l); }} placeholder="https://..." dir="ltr" className="h-7 text-xs flex-1" />
+                            <button type="button" onClick={() => setNewTaskLinks(newTaskLinks.filter((_, j) => j !== i))} className="p-1 hover:bg-destructive/10 rounded text-destructive"><X size={11} /></button>
+                          </div>
+                        ))}
+                        <button type="button" onClick={() => setNewTaskLinks([...newTaskLinks, { name: "", url: "" }])} className="text-xs text-primary hover:underline flex items-center gap-1">
+                          <Plus size={11} />إضافة رابط
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-2 justify-end">
-                <Button variant="outline" size="sm" onClick={() => setShowForm(false)}>إلغاء</Button>
+                <Button variant="outline" size="sm" onClick={() => { setShowForm(false); setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false); }}>إلغاء</Button>
                 <Button size="sm" onClick={() => { if (!title.trim()) { toast.error("يرجى إدخال عنوان المهمة"); return; } createTask.mutate({ title, description: desc || undefined, assignee, assigneeOther: assigneeOther || undefined, dueDate: dueDate ? new Date(dueDate) : undefined }); }} disabled={createTask.isPending} className="gap-1">
                   <Save size={13} />{createTask.isPending ? "جاري الحفظ..." : "حفظ"}
                 </Button>
