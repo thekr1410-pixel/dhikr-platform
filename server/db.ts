@@ -302,6 +302,8 @@ export async function getDashboardStats() {
       waitingRecommendations: 0,
       totalEvidences: 0,
       achievementRate: 0,
+      doneTasks: 0,
+      totalDone: 0,
     };
   }
 
@@ -328,9 +330,17 @@ export async function getDashboardStats() {
     .from(recommendations)
     .where(eq(recommendations.status, "في الانتظار"));
   const [evidencesCount] = await db.select({ count: sql<number>`count(*)` }).from(evidences);
+  // Task evidences count
+  const [taskEvidencesCount] = await db.select({ count: sql<number>`count(*)` }).from(taskEvidences);
+  // Done tasks count
+  const [doneTasksCount] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(tasks)
+    .where(eq(tasks.status, "تم الإنجاز"));
 
   const total = Number(recsCount?.count ?? 0);
   const done = Number(doneCount?.count ?? 0);
+  const doneTasksNum = Number(doneTasksCount?.count ?? 0);
   const achievementRate = total > 0 ? Math.round((done / total) * 100) : 0;
 
   return {
@@ -341,8 +351,10 @@ export async function getDashboardStats() {
     lateRecommendations: Number(lateCount?.count ?? 0),
     cancelledRecommendations: Number(cancelledCount?.count ?? 0),
     waitingRecommendations: Number(waitingCount?.count ?? 0),
-    totalEvidences: Number(evidencesCount?.count ?? 0),
+    totalEvidences: Number(evidencesCount?.count ?? 0) + Number(taskEvidencesCount?.count ?? 0),
     achievementRate,
+    doneTasks: doneTasksNum,
+    totalDone: done + doneTasksNum,
   };
 }
 

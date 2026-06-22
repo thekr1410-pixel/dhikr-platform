@@ -146,12 +146,12 @@ export default function Home() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatCard label="الاجتماعات"   value={statsLoading ? "-" : (stats?.totalMeetings ?? 0)}             icon={BookOpen}    from="#334155" to="#0f172a" accent="#94a3b8" />
             <StatCard label="التوصيات"   value={statsLoading ? "-" : (stats?.totalRecommendations ?? 0)}      icon={FileText}    from="#2563eb" to="#1e3a8a" accent="#93c5fd" />
-            <StatCard label="المنجزة"    value={statsLoading ? "-" : (stats?.doneRecommendations ?? 0)}       icon={CheckCircle2} from="#059669" to="#064e3b" accent="#6ee7b7" />
+            <StatCard label="المنجزة"    value={statsLoading ? "-" : ((stats?.doneRecommendations ?? 0) + (stats?.doneTasks ?? 0))}       icon={CheckCircle2} from="#059669" to="#064e3b" accent="#6ee7b7" sub={statsLoading ? undefined : `توصيات: ${stats?.doneRecommendations ?? 0} · مهام: ${stats?.doneTasks ?? 0}`} />
             <StatCard label="جاري التنفيذ" value={statsLoading ? "-" : (stats?.inProgressRecommendations ?? 0)} icon={Clock}       from="#d97706" to="#92400e" accent="#fcd34d" />
             <StatCard label="المتأخرة"   value={statsLoading ? "-" : (stats?.lateRecommendations ?? 0)}      icon={AlertCircle}  from="#dc2626" to="#7f1d1d" accent="#fca5a5" />
             <StatCard label="في الانتظار" value={statsLoading ? "-" : (stats?.waitingRecommendations ?? 0)}   icon={Hourglass}   from="#7c3aed" to="#3b0764" accent="#c4b5fd" />
             <StatCard label="الملغاة"    value={statsLoading ? "-" : (stats?.cancelledRecommendations ?? 0)} icon={XCircle}     from="#6b7280" to="#1f2937" accent="#e2e8f0" />
-            <StatCard label="الشواهد"    value={statsLoading ? "-" : (stats?.totalEvidences ?? 0)}           icon={Award}       from="#0d9488" to="#134e4a" accent="#99f6e4" />
+            <StatCard label="الشواهد"    value={statsLoading ? "-" : (stats?.totalEvidences ?? 0)}           icon={Award}       from="#0d9488" to="#134e4a" accent="#99f6e4" sub="تشمل شواهد التوصيات والمهام" />
           </div>
 
           {!statsLoading && stats && (
@@ -165,7 +165,7 @@ export default function Home() {
               </div>
               <Progress value={stats.achievementRate} className="h-3" />
               <p className="text-xs text-muted-foreground mt-2">
-                {stats.doneRecommendations} منجزة من أصل {stats.totalRecommendations} توصية
+                {stats.doneRecommendations} توصية منجزة · {(stats as any).doneTasks ?? 0} مهمة منجزة · الإجمالي: {((stats as any).totalDone ?? 0)} إنجاز
               </p>
             </div>
           )}
