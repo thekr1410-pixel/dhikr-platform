@@ -110,7 +110,44 @@ function AchievementCard({ item, isRec, isAuthenticated, onDelete }: { item: any
 function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, onCancel }: any) {
   const { data: membersList } = trpc.members.list.useQuery();
   const members = membersList ?? [];
-  const isCustom = editAssignee === "أخرى" || !ASSIGNEES.includes(editAssignee as any);
+  const utils = trpc.useUtils();
+
+  // Evidence state inside edit form
+  const [showEvidence, setShowEvidence] = useState(true);
+  const [evidenceMode, setEvidenceMode] = useState<"file" | "link">("file");
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [newLinks, setNewLinks] = useState<{name: string; url: string}[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  const createEvidence = trpc.tasks.createEvidence.useMutation({
+    onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setNewLinks([]); }
+  });
+  const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({
+    onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); }
+  });
+
+  const handleUploadNewFiles = async () => {
+    if (newFiles.length === 0) return;
+    setUploading(true);
+    const formData = new FormData();
+    newFiles.forEach(f => formData.append("files", f));
+    try {
+      const res = await fetch(`/api/upload/task-evidence/${item.id}`, { method: "POST", body: formData });
+      if (res.ok) { utils.tasks.list.invalidate(); setNewFiles([]); toast.success("تم رفع الملفات"); }
+      else toast.error("فشل الرفع");
+    } catch { toast.error("خطأ في الرفع"); }
+    setUploading(false);
+  };
+
+  const handleAddLinks = async () => {
+    const valid = newLinks.filter(l => l.name.trim() && l.url.trim());
+    if (valid.length === 0) { toast.error("يرجى إدخال اسم ورابط"); return; }
+    for (const link of valid) {
+      await createEvidence.mutateAsync({ taskId: item.id, type: "رابط", name: link.name, url: link.url });
+    }
+    setNewLinks([]);
+  };
 
   return (
     <div className="space-y-3 p-1">
@@ -151,6 +188,96 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
         <Label className="text-xs">تاريخ التسليم</Label>
         <Input type="date" value={editDue} onChange={(e: any) => setEditDue(e.target.value)} className="mt-1" />
       </div>
+      {/* Evidences section */}
+      <div className="border border-border/40 rounded-xl overflow-hidden">
+        <button type="button" onClick={() => setShowEvidence(!showEvidence)}
+          className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
+          <span className="flex items-center gap-1.5">
+            <Award size={13} />الشواهد
+            {(item.evidences?.length ?? 0) > 0 && <span className="bg-primary/10 text-primary px-1.5 rounded-full">{item.evidences.length}</span>}
+          </span>
+          {showEvidence ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+        {showEvidence && (
+          <div className="p-3 border-t border-border/40 space-y-3 bg-muted/10">
+            {/* Existing evidences */}
+            {(item.evidences ?? []).length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground font-medium">الشواهد الحالية</p>
+                {item.evidences.map((ev: any) => (
+                  <div key={ev.id} className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border/50 text-xs">
+                    <FileText size={11} className="text-primary shrink-0" />
+                    <span className="flex-1 truncate">{ev.name}</span>
+                    <a href={ev.url} target="_blank" rel="noopener noreferrer" className="p-1 hover:bg-muted rounded">
+                      <ExternalLink size={11} className="text-primary" />
+                    </a>
+                    <button onClick={() => deleteEvidence.mutate({ id: ev.id })} className="p-1 hover:bg-destructive/10 rounded text-destructive">
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add new evidences */}
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-2">إضافة شاهد جديد</p>
+              <div className="flex gap-2 mb-2">
+                {(["file", "link"] as const).map(m => (
+                  <button key={m} type="button" onClick={() => setEvidenceMode(m)}
+                    className={cn("text-xs px-2.5 py-1 rounded-lg font-medium transition-all",
+                      evidenceMode === m ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"
+                    )}>{m === "file" ? "رفع ملف" : "رابط"}
+                  </button>
+                ))}
+              </div>
+              {evidenceMode === "file" ? (
+                <>
+                  <div className="border-2 border-dashed border-primary/30 rounded-xl p-3 text-center cursor-pointer hover:border-primary/60 transition-all"
+                    onClick={() => editFileInputRef.current?.click()}>
+                    <Upload size={16} className="mx-auto mb-1 text-primary/50" />
+                    <p className="text-xs text-muted-foreground">اضغط لاختيار ملف أو أكثر</p>
+                    <input ref={editFileInputRef} type="file" className="hidden" multiple
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
+                      onChange={(e: any) => { const files = Array.from(e.target.files ?? []).filter((f: any) => f.size/1024/1024 <= 30); setNewFiles((p: any) => [...p, ...files]); e.target.value = ""; }} />
+                  </div>
+                  {newFiles.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {newFiles.map((f: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 p-1.5 rounded-lg bg-background border border-border text-xs">
+                          <FileText size={11} className="text-primary shrink-0" />
+                          <span className="flex-1 truncate">{f.name}</span>
+                          <button type="button" onClick={() => setNewFiles(newFiles.filter((_: any, j: number) => j !== i))}><X size={11} /></button>
+                        </div>
+                      ))}
+                      <Button size="sm" onClick={handleUploadNewFiles} disabled={uploading} className="w-full gap-1 mt-1">
+                        {uploading ? <><Loader2 size={12} className="animate-spin" />جاري الرفع...</> : <><Upload size={12} />رفع {newFiles.length} ملف</>}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {newLinks.map((link: any, i: number) => (
+                    <div key={i} className="flex gap-2 items-center mb-1">
+                      <Input value={link.name} onChange={(e: any) => { const l = [...newLinks]; l[i].name = e.target.value; setNewLinks(l); }} placeholder="اسم الشاهد" className="h-7 text-xs flex-1" />
+                      <Input value={link.url} onChange={(e: any) => { const l = [...newLinks]; l[i].url = e.target.value; setNewLinks(l); }} placeholder="https://..." dir="ltr" className="h-7 text-xs flex-1" />
+                      <button type="button" onClick={() => setNewLinks(newLinks.filter((_: any, j: number) => j !== i))} className="p-1 hover:bg-destructive/10 rounded text-destructive"><X size={11} /></button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setNewLinks([...newLinks, { name: "", url: "" }])} className="text-xs text-primary hover:underline flex items-center gap-1"><Plus size={11} />إضافة رابط</button>
+                    {newLinks.some((l: any) => l.name.trim() && l.url.trim()) && (
+                      <Button size="sm" onClick={handleAddLinks} disabled={createEvidence.isPending} className="gap-1 h-6 text-xs">حفظ الروابط</Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="flex gap-2 justify-end pt-1">
         <Button variant="outline" size="sm" onClick={onCancel}>إلغاء</Button>
         <Button size="sm" onClick={() => updateTask.mutate({ id: item.id, title: editTitle, description: editDesc || undefined, assignee: editAssignee, assigneeOther: editAssigneeOther || undefined, status: editStatus, dueDate: editDue || undefined })} disabled={updateTask.isPending} className="gap-1">
