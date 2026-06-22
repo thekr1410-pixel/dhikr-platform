@@ -546,6 +546,21 @@ export default function Tasks() {
   const deleteRec = trpc.recommendations.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.recommendations.list.invalidate(); utils.dashboard.stats.invalidate(); utils.achievements.all.invalidate(); toast.success("تم حذف التوصية"); setConfirmDeleteRecId(null); } });
   const [confirmDeleteRecId, setConfirmDeleteRecId] = useState<number | null>(null);
   const [editingAchievementId, setEditingAchievementId] = useState<number | null>(null);
+  // Rec editing from achievement board
+  const [editingRecAchievementId, setEditingRecAchievementId] = useState<number | null>(null);
+  const [recAchieveTitle, setRecAchieveTitle] = useState("");
+  const [recAchieveAssignee, setRecAchieveAssignee] = useState("");
+  const [recAchieveDue, setRecAchieveDue] = useState("");
+  const [recAchieveStatus, setRecAchieveStatus] = useState("منجزة");
+  const updateRec = trpc.recommendations.update.useMutation({
+    onSuccess: () => {
+      utils.tasks.list.invalidate();
+      utils.recommendations.list.invalidate();
+      utils.dashboard.stats.invalidate();
+      toast.success("تم تحديث التوصية");
+      setEditingRecAchievementId(null);
+    }
+  });
   const [achieveEditTitle, setAchieveEditTitle] = useState("");
   const [achieveEditDesc, setAchieveEditDesc] = useState("");
   const [achieveEditAssignee, setAchieveEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
@@ -742,6 +757,72 @@ export default function Tasks() {
                 <h2 className="font-bold text-base">لوحة الإنجازات</h2>
                 <span className="text-xs text-muted-foreground">({doneItems.length} منجز)</span>
               </div>
+              {/* Edit form for achievement recommendation */}
+              {editingRecAchievementId && (
+                <Card className="glass border-blue-200/60 mb-2">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <FileText size={14} className="text-blue-600" />تعديل التوصية
+                      </CardTitle>
+                      <button onClick={() => setEditingRecAchievementId(null)} className="p-1 hover:bg-muted rounded text-muted-foreground"><X size={14} /></button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0 space-y-3">
+                    <div>
+                      <Label className="text-xs">عنوان التوصية</Label>
+                      <Input value={recAchieveTitle} onChange={(e) => setRecAchieveTitle(e.target.value)} className="mt-1 text-sm" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs">المسؤول</Label>
+                        <Select
+                          value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(recAchieveAssignee) ? recAchieveAssignee : (recAchieveAssignee === "" ? "__none__" : "__other__")}
+                          onValueChange={(v) => { if (v === "__none__") setRecAchieveAssignee(""); else if (v === "__other__") setRecAchieveAssignee(""); else setRecAchieveAssignee(v); }}
+                        >
+                          <SelectTrigger className="mt-1 text-sm"><SelectValue placeholder="اختر..." /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">— بدون مسؤول</SelectItem>
+                            <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
+                            <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                            <SelectItem value="__other__">✏️ أخرى</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {!["عبدالله ناصر الشهري", "عبدالله زاهر الشهري", ""].includes(recAchieveAssignee) && (
+                          <Input value={recAchieveAssignee} onChange={(e) => setRecAchieveAssignee(e.target.value)} placeholder="اكتب الاسم" className="mt-1 text-sm" autoFocus />
+                        )}
+                      </div>
+                      <div>
+                        <Label className="text-xs">الحالة</Label>
+                        <Select value={recAchieveStatus} onValueChange={setRecAchieveStatus}>
+                          <SelectTrigger className="mt-1 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {["لم يبدأ", "جاري التنفيذ", "منجزة", "متأخرة", "في الانتظار", "ملغاة"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">تاريخ التسليم</Label>
+                      <Input type="date" value={recAchieveDue} onChange={(e) => setRecAchieveDue(e.target.value)} className="mt-1" />
+                    </div>
+                    <div className="flex gap-2 justify-end pt-1">
+                      <Button variant="outline" size="sm" onClick={() => setEditingRecAchievementId(null)}>إلغاء</Button>
+                      <Button size="sm" className="gap-1" disabled={updateRec.isPending}
+                        onClick={() => updateRec.mutate({
+                          id: editingRecAchievementId!,
+                          title: recAchieveTitle || undefined,
+                          assignee: recAchieveAssignee || undefined,
+                          status: recAchieveStatus as any,
+                          dueDate: recAchieveDue || null,
+                        })}>
+                        <Save size={12} />{updateRec.isPending ? "جاري..." : "حفظ"}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Edit form for achievement task */}
               {editingAchievementId && (
                 <Card className="glass border-primary/30 mb-2">
@@ -773,14 +854,24 @@ export default function Tasks() {
                     item={item}
                     isRec={item.source === "recommendation"}
                     isAuthenticated={isAuthenticated}
-                    onEdit={isAuthenticated && item.source === "task" ? () => {
-                      setEditingAchievementId(item.id);
-                      setAchieveEditTitle(item.title);
-                      setAchieveEditDesc(item.description ?? "");
-                      setAchieveEditAssignee(item.assignee);
-                      setAchieveEditAssigneeOther(item.assigneeOther ?? "");
-                      setAchieveEditStatus(item.status);
-                      setAchieveEditDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
+                    onEdit={isAuthenticated ? () => {
+                      if (item.source === "task") {
+                        setEditingRecAchievementId(null);
+                        setEditingAchievementId(item.id);
+                        setAchieveEditTitle(item.title);
+                        setAchieveEditDesc(item.description ?? "");
+                        setAchieveEditAssignee(item.assignee);
+                        setAchieveEditAssigneeOther(item.assigneeOther ?? "");
+                        setAchieveEditStatus(item.status);
+                        setAchieveEditDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
+                      } else {
+                        setEditingAchievementId(null);
+                        setEditingRecAchievementId(item.recommendationId);
+                        setRecAchieveTitle(item.title);
+                        setRecAchieveAssignee(item.assignee ?? "");
+                        setRecAchieveStatus(item.status ?? "منجزة");
+                        setRecAchieveDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
+                      }
                     } : undefined}
                     onDelete={() => {
                       if (item.source === "recommendation") {
