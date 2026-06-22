@@ -389,8 +389,8 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         await createEvidence(input);
-        // Auto-advance to إنجاز (stage 6) and mark as منجزة
-        await updateRecommendation(input.recommendationId, { journeyStage: 6, status: "منجزة" });
+        // Links only — do NOT auto-complete the recommendation
+        // (auto-complete happens only when a file is uploaded via uploadFile)
         return { success: true };
       }),
     uploadFile: protectedProcedure

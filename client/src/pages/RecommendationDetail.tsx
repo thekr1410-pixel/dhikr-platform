@@ -162,20 +162,7 @@ export default function RecommendationDetail() {
     onSuccess: () => {
       utils.recommendations.byId.invalidate({ id: recId });
       utils.dashboard.stats.invalidate();
-      utils.achievements.all.invalidate();
-      playCelebrationSound();
-      toast(
-        <div className="flex items-start gap-3" dir="rtl">
-          <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
-            <span className="text-lg">🏆</span>
-          </div>
-          <div>
-            <p className="font-bold text-sm text-green-800">تم الإنجاز!</p>
-            <p className="text-xs text-green-700 mt-0.5">رحلة الإنجاز اكتملت — التوصية أصبحت “منجزة” بعد إضافة الشاهد</p>
-          </div>
-        </div>,
-        { duration: 5000, style: { background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "12px" } }
-      );
+      toast.success("تمت إضافة الشاهد");
       resetEvidenceForm();
     },
   });
