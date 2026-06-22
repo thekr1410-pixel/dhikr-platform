@@ -31,7 +31,7 @@ const statusMap: Record<string, { cls: string; icon: React.ElementType; label: s
 const MAX_MB = 30;
 
 // ===== ACHIEVEMENT CARD (grid item) =====
-function AchievementCard({ item, isRec, isAuthenticated, onDelete }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void }) {
+function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void; onEdit?: () => void }) {
   return (
     <div className={cn(
       "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg group",
@@ -92,15 +92,28 @@ function AchievementCard({ item, isRec, isAuthenticated, onDelete }: { item: any
       {/* Star decoration */}
       <Sparkles size={14} className={cn("absolute bottom-3 left-3 opacity-30", isRec ? "text-blue-500" : "text-green-500")} />
 
-      {/* Delete button */}
-      {isAuthenticated && onDelete && (
-        <button
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
-          className="absolute top-2 left-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-          title="حذف"
-        >
-          <Trash2 size={13} />
-        </button>
+      {/* Action buttons */}
+      {isAuthenticated && (
+        <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          {onEdit && (
+            <button
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
+              className="p-1 rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary"
+              title="تعديل"
+            >
+              <Edit size={13} />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
+              className="p-1 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+              title="حذف"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -525,13 +538,20 @@ export default function Tasks() {
       setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false);
     }
   });
-  const updateTask = trpc.tasks.update.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم التحديث"); setEditingId(null); } });
+  const updateTask = trpc.tasks.update.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم التحديث"); setEditingId(null); setEditingAchievementId(null); } });
   const deleteTask = trpc.tasks.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم الحذف"); setConfirmDeleteId(null); } });
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
   const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); } });
   const deleteAllTasks = trpc.deleteAll.tasks.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع المهام"); setConfirmDeleteAll(false); } });
   const deleteRec = trpc.recommendations.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.recommendations.list.invalidate(); utils.dashboard.stats.invalidate(); utils.achievements.all.invalidate(); toast.success("تم حذف التوصية"); setConfirmDeleteRecId(null); } });
   const [confirmDeleteRecId, setConfirmDeleteRecId] = useState<number | null>(null);
+  const [editingAchievementId, setEditingAchievementId] = useState<number | null>(null);
+  const [achieveEditTitle, setAchieveEditTitle] = useState("");
+  const [achieveEditDesc, setAchieveEditDesc] = useState("");
+  const [achieveEditAssignee, setAchieveEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
+  const [achieveEditAssigneeOther, setAchieveEditAssigneeOther] = useState("");
+  const [achieveEditStatus, setAchieveEditStatus] = useState<typeof STATUSES[number]>("تم الإنجاز");
+  const [achieveEditDue, setAchieveEditDue] = useState("");
 
   const handleUploadFiles = async (taskId: number) => {
     if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف"); return; }
@@ -722,6 +742,30 @@ export default function Tasks() {
                 <h2 className="font-bold text-base">لوحة الإنجازات</h2>
                 <span className="text-xs text-muted-foreground">({doneItems.length} منجز)</span>
               </div>
+              {/* Edit form for achievement task */}
+              {editingAchievementId && (
+                <Card className="glass border-primary/30 mb-2">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm">تعديل المهمة</CardTitle>
+                      <button onClick={() => setEditingAchievementId(null)} className="p-1 hover:bg-muted rounded text-muted-foreground"><X size={14} /></button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <EditTaskForm
+                      item={doneItems.find((t: any) => t.source === "task" && t.id === editingAchievementId)}
+                      editTitle={achieveEditTitle} setEditTitle={setAchieveEditTitle}
+                      editDesc={achieveEditDesc} setEditDesc={setAchieveEditDesc}
+                      editAssignee={achieveEditAssignee} setEditAssignee={setAchieveEditAssignee}
+                      editAssigneeOther={achieveEditAssigneeOther} setEditAssigneeOther={setAchieveEditAssigneeOther}
+                      editStatus={achieveEditStatus} setEditStatus={setAchieveEditStatus}
+                      editDue={achieveEditDue} setEditDue={setAchieveEditDue}
+                      updateTask={{ mutate: (data: any) => updateTask.mutate(data), isPending: updateTask.isPending }}
+                      onCancel={() => setEditingAchievementId(null)}
+                    />
+                  </CardContent>
+                </Card>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 animate-stagger">
                 {doneItems.map((item: any) => (
                   <AchievementCard
@@ -729,6 +773,15 @@ export default function Tasks() {
                     item={item}
                     isRec={item.source === "recommendation"}
                     isAuthenticated={isAuthenticated}
+                    onEdit={isAuthenticated && item.source === "task" ? () => {
+                      setEditingAchievementId(item.id);
+                      setAchieveEditTitle(item.title);
+                      setAchieveEditDesc(item.description ?? "");
+                      setAchieveEditAssignee(item.assignee);
+                      setAchieveEditAssigneeOther(item.assigneeOther ?? "");
+                      setAchieveEditStatus(item.status);
+                      setAchieveEditDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
+                    } : undefined}
                     onDelete={() => {
                       if (item.source === "recommendation") {
                         setConfirmDeleteRecId(item.recommendationId);
