@@ -129,12 +129,12 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
   const [showEvidence, setShowEvidence] = useState(true);
   const [evidenceMode, setEvidenceMode] = useState<"file" | "link">("file");
   const [newFiles, setNewFiles] = useState<File[]>([]);
-  const [newLinks, setNewLinks] = useState<{name: string; url: string}[]>([]);
+  const [newLinks, setNewLinks] = useState<{name: string; url: string}[]>([{ name: "", url: "" }]);
   const [uploading, setUploading] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const createEvidence = trpc.tasks.createEvidence.useMutation({
-    onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setNewLinks([]); }
+    onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setNewLinks([{ name: "", url: "" }]); }
   });
   const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({
     onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); }
@@ -278,11 +278,16 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
                       <button type="button" onClick={() => setNewLinks(newLinks.filter((_: any, j: number) => j !== i))} className="p-1 hover:bg-destructive/10 rounded text-destructive"><X size={11} /></button>
                     </div>
                   ))}
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setNewLinks([...newLinks, { name: "", url: "" }])} className="text-xs text-primary hover:underline flex items-center gap-1"><Plus size={11} />إضافة رابط</button>
-                    {newLinks.some((l: any) => l.name.trim() && l.url.trim()) && (
-                      <Button size="sm" onClick={handleAddLinks} disabled={createEvidence.isPending} className="gap-1 h-6 text-xs">حفظ الروابط</Button>
-                    )}
+                  <div className="flex gap-2 items-center mt-1">
+                    <button type="button" onClick={() => setNewLinks([...newLinks, { name: "", url: "" }])} className="text-xs text-primary hover:underline flex items-center gap-1"><Plus size={11} />إضافة رابط آخر</button>
+                    <Button
+                      size="sm"
+                      onClick={handleAddLinks}
+                      disabled={createEvidence.isPending || !newLinks.some((l: any) => l.name.trim() && l.url.trim())}
+                      className="gap-1 h-7 text-xs"
+                    >
+                      {createEvidence.isPending ? <><Loader2 size={11} className="animate-spin" />جاري...</> : <><Plus size={11} />حفظ الرابط</>}
+                    </Button>
                   </div>
                 </>
               )}
@@ -705,8 +710,9 @@ export default function Tasks() {
                             <button type="button" onClick={() => setNewTaskLinks(newTaskLinks.filter((_, j) => j !== i))} className="p-1 hover:bg-destructive/10 rounded text-destructive"><X size={11} /></button>
                           </div>
                         ))}
+                        <p className="text-xs text-muted-foreground">ℹ️ سيتم حفظ الروابط عند ضغط “حفظ” أدناه</p>
                         <button type="button" onClick={() => setNewTaskLinks([...newTaskLinks, { name: "", url: "" }])} className="text-xs text-primary hover:underline flex items-center gap-1">
-                          <Plus size={11} />إضافة رابط
+                          <Plus size={11} />إضافة رابط آخر
                         </button>
                       </>
                     )}
