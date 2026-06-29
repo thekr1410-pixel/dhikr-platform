@@ -155,18 +155,37 @@ export default function Home() {
           </div>
 
           {!statsLoading && stats && (
-            <div className="mt-4 glass rounded-2xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <TrendingUp size={18} className="text-primary" />
-                  <span className="font-semibold">نسبة الإنجاز العامة</span>
+            <div className="mt-4 space-y-3">
+              <div className="glass rounded-2xl p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp size={18} className="text-primary" />
+                    <span className="font-semibold">نسبة الإنجاز العامة</span>
+                  </div>
+                  <span className="text-2xl font-bold text-primary">{stats.achievementRate}%</span>
                 </div>
-                <span className="text-2xl font-bold text-primary">{stats.achievementRate}%</span>
+                <Progress value={stats.achievementRate} className="h-3" />
+                <p className="text-xs text-muted-foreground mt-2">
+                  {stats.doneRecommendations} توصية منجزة · {(stats as any).doneTasks ?? 0} مهمة منجزة · الإجمالي: {((stats as any).totalDone ?? 0)} إنجاز
+                </p>
               </div>
-              <Progress value={stats.achievementRate} className="h-3" />
-              <p className="text-xs text-muted-foreground mt-2">
-                {stats.doneRecommendations} توصية منجزة · {(stats as any).doneTasks ?? 0} مهمة منجزة · الإجمالي: {((stats as any).totalDone ?? 0)} إنجاز
-              </p>
+
+              {/* Motivational Quote — compact strip */}
+              <div
+                className="relative overflow-hidden rounded-xl px-5 py-3 flex items-center gap-4"
+                style={{ background: "linear-gradient(135deg, #0f503c 0%, #1a7a5e 100%)" }}
+              >
+                <div className="text-3xl font-black text-white/20 leading-none select-none shrink-0">“</div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white font-bold text-sm leading-snug">
+                    الاعتماد على الذاكرة في محيط العمل رهان خاسر..
+                  </p>
+                  <p className="text-white/65 text-xs mt-1 leading-relaxed line-clamp-2">
+                    اجعل لك سجلًا خاصًا تدوّن فيه كل مشكلة حللتها، أو تكلفة اختصرتها، أو مشروعًا ساهمت في نموّه، ليكون دليلك القاطع على حجم أثرك الحقيقي.
+                  </p>
+                </div>
+                <Sparkles size={16} className="text-white/30 shrink-0" />
+              </div>
             </div>
           )}
         </section>
@@ -198,43 +217,6 @@ export default function Home() {
             ))}
           </div>
         </section>
-
-        {/* Motivational Quote Card */}
-        <div
-          className="relative overflow-hidden rounded-2xl p-6 md:p-8"
-          style={{ background: "linear-gradient(135deg, #0f503c 0%, #1a7a5e 50%, #0d4a35 100%)" }}
-        >
-          {/* Decorative circles */}
-          <div className="absolute -top-8 -left-8 w-40 h-40 rounded-full opacity-10" style={{ background: "#6ee7b7" }} />
-          <div className="absolute -bottom-6 -right-6 w-32 h-32 rounded-full opacity-10" style={{ background: "#a7f3d0" }} />
-          <div className="absolute top-4 left-1/2 w-2 h-2 rounded-full opacity-30" style={{ background: "#6ee7b7" }} />
-
-          <div className="relative z-10 flex flex-col gap-4">
-            {/* Quote mark */}
-            <div className="text-5xl font-black text-white/20 leading-none select-none">“</div>
-
-            {/* Main quote */}
-            <p className="text-white font-bold text-xl md:text-2xl leading-relaxed -mt-4">
-              الاعتماد على الذاكرة في محيط العمل رهان خاسر..
-            </p>
-
-            {/* Divider */}
-            <div className="w-16 h-0.5 rounded-full" style={{ background: "#6ee7b7" }} />
-
-            {/* Sub text */}
-            <p className="text-white/80 text-sm md:text-base leading-relaxed max-w-2xl">
-              اجعل لك سجلًا خاصًا تدوّن فيه كل مشكلة حللتها، أو تكلفة اختصرتها، أو مشروعًا ساهمت في نموّه، ليكون دليلك القاطع على حجم أثرك الحقيقي.
-            </p>
-
-            {/* Logo watermark */}
-            <div className="flex items-center gap-2 mt-2">
-              <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(255,255,255,0.15)" }}>
-                <Sparkles size={14} className="text-white" />
-              </div>
-              <span className="text-white/50 text-xs">مدوّنة ذِكر</span>
-            </div>
-          </div>
-        </div>
 
         {/* Achievements Board — same cards as Tasks page */}
         <section>
