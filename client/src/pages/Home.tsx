@@ -199,6 +199,43 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Motivational Quote Card */}
+        <div
+          className="relative overflow-hidden rounded-2xl p-6 md:p-8"
+          style={{ background: "linear-gradient(135deg, #0f503c 0%, #1a7a5e 50%, #0d4a35 100%)" }}
+        >
+          {/* Decorative circles */}
+          <div className="absolute -top-8 -left-8 w-40 h-40 rounded-full opacity-10" style={{ background: "#6ee7b7" }} />
+          <div className="absolute -bottom-6 -right-6 w-32 h-32 rounded-full opacity-10" style={{ background: "#a7f3d0" }} />
+          <div className="absolute top-4 left-1/2 w-2 h-2 rounded-full opacity-30" style={{ background: "#6ee7b7" }} />
+
+          <div className="relative z-10 flex flex-col gap-4">
+            {/* Quote mark */}
+            <div className="text-5xl font-black text-white/20 leading-none select-none">“</div>
+
+            {/* Main quote */}
+            <p className="text-white font-bold text-xl md:text-2xl leading-relaxed -mt-4">
+              الاعتماد على الذاكرة في محيط العمل رهان خاسر..
+            </p>
+
+            {/* Divider */}
+            <div className="w-16 h-0.5 rounded-full" style={{ background: "#6ee7b7" }} />
+
+            {/* Sub text */}
+            <p className="text-white/80 text-sm md:text-base leading-relaxed max-w-2xl">
+              اجعل لك سجلًا خاصًا تدوّن فيه كل مشكلة حللتها، أو تكلفة اختصرتها، أو مشروعًا ساهمت في نموّه، ليكون دليلك القاطع على حجم أثرك الحقيقي.
+            </p>
+
+            {/* Logo watermark */}
+            <div className="flex items-center gap-2 mt-2">
+              <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: "rgba(255,255,255,0.15)" }}>
+                <Sparkles size={14} className="text-white" />
+              </div>
+              <span className="text-white/50 text-xs">مدوّنة ذِكر</span>
+            </div>
+          </div>
+        </div>
+
         {/* Achievements Board — same cards as Tasks page */}
         <section>
           <div className="flex items-center justify-between mb-4">
