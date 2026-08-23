@@ -314,13 +314,17 @@ export default function RecommendationDetail() {
         valid.push(file);
       }
     }
-    setSelectedFiles((prev) => [...prev, ...valid]);
     e.target.value = "";
+    if (valid.length > 0) {
+      setSelectedFiles(valid);
+      void handleUploadFiles(valid);
+    }
   };
 
   // Upload all selected files using multipart/form-data (no base64 limit)
-  const handleUploadFiles = async () => {
-    if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
+  const handleUploadFiles = async (filesToUpload: File[]) => {
+    if (filesToUpload.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
+    setSelectedFiles(filesToUpload);
     setUploading(true);
     setUploadProgress(0);
     setFileReadProgress(0);
@@ -329,7 +333,7 @@ export default function RecommendationDetail() {
     // Upload all files in one multipart request with XHR for real progress
     await new Promise<void>((resolve) => {
       const formData = new FormData();
-      selectedFiles.forEach((f) => formData.append("files", f));
+      filesToUpload.forEach((file) => formData.append("files", file));
 
       const xhr = new XMLHttpRequest();
       xhr.open("POST", `/api/upload/evidence/${recId}`);
@@ -341,8 +345,8 @@ export default function RecommendationDetail() {
           setUploadProgress(pct);
           // Approximate per-file index
           const fileIdx = Math.min(
-            Math.floor((e.loaded / e.total) * selectedFiles.length),
-            selectedFiles.length - 1
+            Math.floor((e.loaded / e.total) * filesToUpload.length),
+            filesToUpload.length - 1
           );
           setUploadingIdx(fileIdx);
         }
@@ -353,9 +357,9 @@ export default function RecommendationDetail() {
         if (xhr.status === 200) {
           try {
             const result = JSON.parse(xhr.responseText);
-            successCount = result.count ?? selectedFiles.length;
+            successCount = result.count ?? filesToUpload.length;
           } catch {
-            successCount = selectedFiles.length;
+            successCount = filesToUpload.length;
           }
         } else {
           try {
@@ -380,6 +384,7 @@ export default function RecommendationDetail() {
     setUploadingIdx(-1);
     setUploadProgress(0);
     setFileReadProgress(0);
+    setSelectedFiles([]);
     if (successCount > 0) {
       toast.success(`تم رفع ${successCount} ملف${successCount > 1 ? "ات" : ""} بنجاح`);
       utils.recommendations.byId.invalidate({ id: recId });
@@ -633,14 +638,15 @@ export default function RecommendationDetail() {
                   /* ===== MULTI-FILE UPLOAD ===== */
                   <div className="space-y-3">
                     <div
-                      className="border-2 border-dashed border-primary/30 rounded-xl p-5 text-center cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-all"
-                      onClick={() => fileInputRef.current?.click()}
+                      className={cn("border-2 border-dashed border-primary/30 rounded-xl p-5 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60 hover:bg-primary/5")}
+                      onClick={() => { if (!uploading) fileInputRef.current?.click(); }}
                     >
-                      <Upload size={26} className="mx-auto mb-2 text-primary/50" />
-                      <p className="text-sm font-medium">اضغط لاختيار ملف أو أكثر</p>
+                      {uploading ? <Loader2 size={26} className="mx-auto mb-2 text-primary animate-spin" /> : <Upload size={26} className="mx-auto mb-2 text-primary/50" />}
+                      <p className="text-sm font-medium">{uploading ? "جاري رفع الملفات..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
                       <p className="text-xs text-muted-foreground mt-1">PDF ، Word ، صور (JPG, PNG) — حد أقصى {MAX_FILE_MB} MB لكل ملف</p>
                       <input ref={fileInputRef} type="file" className="hidden" multiple
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
+                        disabled={uploading}
                         onChange={handleFileChange} />
                     </div>
 
@@ -726,12 +732,6 @@ export default function RecommendationDetail() {
 
                     <div className="flex gap-2 justify-end">
                       <Button size="sm" variant="outline" onClick={resetEvidenceForm} disabled={uploading}>إلغاء</Button>
-                      <Button size="sm" onClick={handleUploadFiles}
-                        disabled={selectedFiles.length === 0 || uploading} className="gap-1.5">
-                        {uploading
-                          ? <><Loader2 size={14} className="animate-spin" />جاري الرفع... {Math.round(uploadProgress)}%</>
-                          : <><Upload size={14} />رفع {selectedFiles.length > 1 ? `${selectedFiles.length} ملفات` : "الملف"}</>}
-                      </Button>
                     </div>
                   </div>
                 ) : (

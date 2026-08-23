@@ -163,6 +163,7 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [newLinks, setNewLinks] = useState<{name: string; url: string}[]>([{ name: "", url: "" }]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const createEvidence = trpc.tasks.createEvidence.useMutation({
@@ -172,16 +173,34 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
     onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); }
   });
 
-  const handleUploadNewFiles = async () => {
-    if (newFiles.length === 0) return;
+  const handleUploadNewFiles = async (filesToUpload: File[]) => {
+    if (filesToUpload.length === 0) return;
     setUploading(true);
-    const formData = new FormData();
-    newFiles.forEach(f => formData.append("files", f));
-    try {
-      const res = await fetch(`/api/upload/task-evidence/${item.id}`, { method: "POST", body: formData });
-      if (res.ok) { utils.tasks.list.invalidate(); setNewFiles([]); toast.success("تم رفع الملفات"); }
-      else toast.error("فشل الرفع");
-    } catch { toast.error("خطأ في الرفع"); }
+    setNewFiles(filesToUpload);
+    setUploadProgress(0);
+    let wasSuccessful = false;
+    await new Promise<void>((resolve) => {
+      const formData = new FormData();
+      filesToUpload.forEach((file) => formData.append("files", file));
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/upload/task-evidence/${item.id}`);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status === 200) wasSuccessful = true;
+        else toast.error("فشل الرفع، يرجى اختيار الملف مرة أخرى");
+        resolve();
+      };
+      xhr.onerror = () => { toast.error("تعذر رفع الملف، يرجى المحاولة مرة أخرى"); resolve(); };
+      xhr.send(formData);
+    });
+    if (wasSuccessful) {
+      utils.tasks.list.invalidate();
+      toast.success(`تم رفع ${filesToUpload.length} ${filesToUpload.length === 1 ? "ملف" : "ملفات"}`);
+    }
+    setNewFiles([]);
+    setUploadProgress(0);
     setUploading(false);
   };
 
@@ -278,13 +297,20 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
               </div>
               {evidenceMode === "file" ? (
                 <>
-                  <div className="border-2 border-dashed border-primary/30 rounded-xl p-3 text-center cursor-pointer hover:border-primary/60 transition-all"
-                    onClick={() => editFileInputRef.current?.click()}>
-                    <Upload size={16} className="mx-auto mb-1 text-primary/50" />
-                    <p className="text-xs text-muted-foreground">اضغط لاختيار ملف أو أكثر</p>
+                  <div className={cn("border-2 border-dashed border-primary/30 rounded-xl p-3 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60")}
+                    onClick={() => { if (!uploading) editFileInputRef.current?.click(); }}>
+                    {uploading ? <Loader2 size={16} className="mx-auto mb-1 text-primary animate-spin" /> : <Upload size={16} className="mx-auto mb-1 text-primary/50" />}
+                    <p className="text-xs text-muted-foreground">{uploading ? "جاري رفع الملف..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
                     <input ref={editFileInputRef} type="file" className="hidden" multiple
                       accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
-                      onChange={(e: any) => { const files = Array.from(e.target.files ?? []).filter((f: any) => f.size/1024/1024 <= 30); setNewFiles((p: any) => [...p, ...files]); e.target.value = ""; }} />
+                      disabled={uploading}
+                      onChange={(e: any) => {
+                        const selectedFiles = Array.from(e.target.files ?? []) as File[];
+                        const acceptedFiles = selectedFiles.filter((file) => file.size / 1024 / 1024 <= MAX_MB);
+                        if (acceptedFiles.length < selectedFiles.length) toast.error(`حجم الملف يجب ألا يتجاوز ${MAX_MB}MB`);
+                        e.target.value = "";
+                        void handleUploadNewFiles(acceptedFiles);
+                      }} />
                   </div>
                   {newFiles.length > 0 && (
                     <div className="mt-2 space-y-1">
@@ -292,12 +318,13 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
                         <div key={i} className="flex items-center gap-2 p-1.5 rounded-lg bg-background border border-border text-xs">
                           <FileText size={11} className="text-primary shrink-0" />
                           <span className="flex-1 truncate">{f.name}</span>
-                          <button type="button" onClick={() => setNewFiles(newFiles.filter((_: any, j: number) => j !== i))}><X size={11} /></button>
+                          <Loader2 size={12} className="text-primary animate-spin shrink-0" />
                         </div>
                       ))}
-                      <Button size="sm" onClick={handleUploadNewFiles} disabled={uploading} className="w-full gap-1 mt-1">
-                        {uploading ? <><Loader2 size={12} className="animate-spin" />جاري الرفع...</> : <><Upload size={12} />رفع {newFiles.length} ملف</>}
-                      </Button>
+                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full bg-primary transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+                      </div>
+                      <p className="text-[11px] text-primary text-center">جاري الرفع… {uploadProgress}%</p>
                     </div>
                   )}
                 </>
@@ -493,16 +520,21 @@ function TaskRow({
                       </div>
                       {evidenceMode === "file" ? (
                         <>
-                          <div className="border-2 border-dashed border-primary/30 rounded-xl p-4 text-center cursor-pointer hover:border-primary/60 transition-all" onClick={() => fileInputRef.current?.click()}>
-                            <Upload size={20} className="mx-auto mb-1 text-primary/50" />
-                            <p className="text-xs text-muted-foreground">اضغط لاختيار ملف أو أكثر</p>
-                            <input ref={fileInputRef} type="file" className="hidden" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp" onChange={(e) => { const files = Array.from(e.target.files ?? []).filter(f => f.size / 1024 / 1024 <= MAX_MB); setSelectedFiles((p: any) => [...p, ...files]); e.target.value = ""; }} />
+                          <div className={cn("border-2 border-dashed border-primary/30 rounded-xl p-4 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60")} onClick={() => { if (!uploading) fileInputRef.current?.click(); }}>
+                            {uploading ? <Loader2 size={20} className="mx-auto mb-1 text-primary animate-spin" /> : <Upload size={20} className="mx-auto mb-1 text-primary/50" />}
+                            <p className="text-xs text-muted-foreground">{uploading ? "جاري رفع الملفات..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
+                            <input ref={fileInputRef} type="file" className="hidden" multiple disabled={uploading} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp" onChange={(event) => {
+                              const chosenFiles = Array.from(event.target.files ?? []) as File[];
+                              const acceptedFiles = chosenFiles.filter((file) => file.size / 1024 / 1024 <= MAX_MB);
+                              if (acceptedFiles.length < chosenFiles.length) toast.error(`حجم الملف يجب ألا يتجاوز ${MAX_MB}MB`);
+                              event.target.value = "";
+                              if (acceptedFiles.length > 0) { setSelectedFiles(acceptedFiles); void handleUploadFiles(item.id, acceptedFiles); }
+                            }} />
                           </div>
-                          {selectedFiles.length > 0 && <div className="space-y-1">{selectedFiles.map((f: any, i: number) => (<div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border text-xs"><span className="flex-1 truncate">{f.name}</span><button onClick={() => setSelectedFiles(selectedFiles.filter((_: any, j: number) => j !== i))}><X size={11} /></button></div>))}</div>}
+                          {selectedFiles.length > 0 && <div className="space-y-1">{selectedFiles.map((f: any, i: number) => (<div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border text-xs"><span className="flex-1 truncate">{f.name}</span><Loader2 size={11} className="text-primary animate-spin" /></div>))}</div>}
                           {uploading && <div className="h-1.5 bg-muted rounded-full overflow-hidden"><div className="h-full bg-primary transition-all duration-300" style={{ width: `${uploadProgress}%` }} /></div>}
                           <div className="flex gap-2 justify-end">
-                            <Button size="sm" variant="outline" onClick={() => { setEvidenceTaskId(null); setSelectedFiles([]); }}>إلغاء</Button>
-                            <Button size="sm" onClick={() => handleUploadFiles(item.id)} disabled={selectedFiles.length === 0 || uploading} className="gap-1">{uploading ? <><Loader2 size={12} className="animate-spin" />{uploadProgress}%</> : <><Upload size={12} />رفع</>}</Button>
+                            <Button size="sm" variant="outline" onClick={() => { setEvidenceTaskId(null); setSelectedFiles([]); }} disabled={uploading}>إلغاء</Button>
                           </div>
                         </>
                       ) : (
@@ -738,22 +770,24 @@ export default function Tasks() {
   const [achieveEditStatus, setAchieveEditStatus] = useState<typeof STATUSES[number]>("تم الإنجاز");
   const [achieveEditDue, setAchieveEditDue] = useState("");
 
-  const handleUploadFiles = async (taskId: number) => {
-    if (selectedFiles.length === 0) { toast.error("يرجى اختيار ملف"); return; }
+  const handleUploadFiles = async (taskId: number, filesToUpload: File[] = selectedFiles) => {
+    if (filesToUpload.length === 0) { toast.error("يرجى اختيار ملف"); return; }
     setUploading(true); setUploadProgress(0);
     let successCount = 0;
     await new Promise<void>((resolve) => {
       const formData = new FormData();
-      selectedFiles.forEach((f) => formData.append("files", f));
+      filesToUpload.forEach((file) => formData.append("files", file));
       const xhr = new XMLHttpRequest();
       xhr.open("POST", `/api/upload/task-evidence/${taskId}`);
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 95)); };
-      xhr.onload = () => { setUploadProgress(100); if (xhr.status === 200) { try { successCount = JSON.parse(xhr.responseText).count ?? selectedFiles.length; } catch { successCount = selectedFiles.length; } } else { toast.error("فشل رفع الملفات"); } resolve(); };
+      xhr.onload = () => { setUploadProgress(100); if (xhr.status === 200) { try { successCount = JSON.parse(xhr.responseText).count ?? filesToUpload.length; } catch { successCount = filesToUpload.length; } } else { toast.error("فشل رفع الملفات، يرجى اختيارها مرة أخرى"); } resolve(); };
       xhr.onerror = () => { toast.error("تعذر الاتصال بالخادم"); resolve(); };
       xhr.send(formData);
     });
     setUploading(false);
-    if (successCount > 0) { toast.success(`تم رفع ${successCount} ملف${successCount > 1 ? "ات" : ""}`); utils.tasks.list.invalidate(); setEvidenceTaskId(null); setSelectedFiles([]); setUploadProgress(0); }
+    setSelectedFiles([]);
+    setUploadProgress(0);
+    if (successCount > 0) { toast.success(`تم رفع ${successCount} ملف${successCount > 1 ? "ات" : ""}`); utils.tasks.list.invalidate(); setEvidenceTaskId(null); }
   };
 
   // Separate done vs active
