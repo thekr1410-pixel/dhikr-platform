@@ -7,15 +7,16 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { BookOpen, Calendar, ClipboardList, Edit, FileText, Lightbulb, Plus, Save, Trash2, Users, X } from "lucide-react";
-import { useState } from "react";
+import { BellRing, BookOpen, Calendar, CheckCircle2, ClipboardList, Clock3, Edit, FileText, Lightbulb, ListChecks, Pause, Play, Plus, RotateCcw, Save, TimerReset, Trash2, Users, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
 import { RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
+import { formatMeetingCountdown, getMeetingProgress } from "@/lib/meetingTools";
 
 interface AttendeeRow { memberName: string; status: "حاضر" | "معتذر" | "غائب"; }
-interface TopicRow { title: string; description: string; editMode?: boolean; }
+interface TopicRow { title: string; description: string; editMode?: boolean; isCompleted?: boolean; }
 interface RecRow { title: string; description: string; assignee: string; assigneeIsOther?: boolean; dueDate: string; editMode?: boolean; }
 interface IdeaRow { title: string; description: string; }
 
@@ -34,6 +35,11 @@ export default function NewMeeting() {
   const [topics, setTopics] = useState<TopicRow[]>([{ title: "", description: "" }]);
   const [recommendations, setRecommendations] = useState<RecRow[]>([]);
   const [ideas, setIdeas] = useState<IdeaRow[]>([]);
+  const [activeTopicIndex, setActiveTopicIndex] = useState(0);
+  const [topicDurationMinutes, setTopicDurationMinutes] = useState(10);
+  const [remainingSeconds, setRemainingSeconds] = useState(10 * 60);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [hasTimerExceeded, setHasTimerExceeded] = useState(false);
 
   const { data: membersList } = trpc.members.list.useQuery();
   const createMeeting = trpc.meetings.create.useMutation();
@@ -41,6 +47,27 @@ export default function NewMeeting() {
   const createAgenda = trpc.agenda.create.useMutation();
   const createRec = trpc.recommendations.create.useMutation();
   const createIdea = trpc.ideas.create.useMutation();
+
+  const activeTopicTitle = topics[activeTopicIndex]?.title.trim() || `المحور ${activeTopicIndex + 1}`;
+
+  useEffect(() => {
+    if (!isTimerRunning) return;
+    const intervalId = window.setInterval(() => {
+      setRemainingSeconds((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isTimerRunning]);
+
+  useEffect(() => {
+    if (remainingSeconds !== 0 || !isTimerRunning) return;
+    setIsTimerRunning(false);
+    setHasTimerExceeded(true);
+    toast.warning(`انتهى الوقت المحدد لـ ${activeTopicTitle}`);
+  }, [activeTopicTitle, isTimerRunning, remainingSeconds]);
+
+  const configuredTopics = useMemo(() => topics.filter((topic) => topic.title.trim()), [topics]);
+  const completedTopics = useMemo(() => configuredTopics.filter((topic) => topic.isCompleted).length, [configuredTopics]);
+  const meetingProgress = getMeetingProgress(completedTopics, configuredTopics.length);
 
   if (!isAuthenticated) {
     return (
@@ -89,14 +116,82 @@ export default function NewMeeting() {
 
   const isLoading = createMeeting.isPending || saveAttendance.isPending || createAgenda.isPending || createRec.isPending || createIdea.isPending;
 
+  const resetTimer = (duration = topicDurationMinutes) => {
+    const validDuration = Math.min(120, Math.max(1, duration || 1));
+    setTopicDurationMinutes(validDuration);
+    setRemainingSeconds(validDuration * 60);
+    setIsTimerRunning(false);
+    setHasTimerExceeded(false);
+  };
+
+  const selectActiveTopic = (index: number) => {
+    setActiveTopicIndex(index);
+    resetTimer();
+  };
+
+  const toggleTimer = () => {
+    if (!topics[activeTopicIndex]?.title.trim()) {
+      toast.error("أدخل عنوان المحور أولاً لبدء المؤقت");
+      return;
+    }
+
+    if (remainingSeconds === 0) {
+      setRemainingSeconds(topicDurationMinutes * 60);
+      setHasTimerExceeded(false);
+      setIsTimerRunning(true);
+      return;
+    }
+
+    setIsTimerRunning((current) => !current);
+  };
+
+  const addMinute = () => {
+    setRemainingSeconds((current) => current + 60);
+    setHasTimerExceeded(false);
+  };
+
+  const completeActiveTopic = () => {
+    if (!topics[activeTopicIndex]?.title.trim()) {
+      toast.error("أدخل عنوان المحور أولاً قبل إنهائه");
+      return;
+    }
+
+    const nextTopics = topics.map((topic, index) => index === activeTopicIndex ? { ...topic, isCompleted: true } : topic);
+    setTopics(nextTopics);
+    setIsTimerRunning(false);
+    setHasTimerExceeded(false);
+
+    const nextTopicIndex = nextTopics.findIndex((topic, index) => index > activeTopicIndex && topic.title.trim() && !topic.isCompleted);
+    if (nextTopicIndex >= 0) {
+      setActiveTopicIndex(nextTopicIndex);
+      setRemainingSeconds(topicDurationMinutes * 60);
+      toast.success("تم إنهاء المحور والانتقال إلى المحور التالي");
+      return;
+    }
+
+    setRemainingSeconds(0);
+    toast.success("تمت جميع محاور الاجتماع المسجلة");
+  };
+
+  const removeTopic = (index: number) => {
+    const nextTopics = topics.filter((_, topicIndex) => topicIndex !== index);
+    const normalizedTopics = nextTopics.length > 0 ? nextTopics : [{ title: "", description: "" }];
+    const nextActiveIndex = Math.max(0, Math.min(index < activeTopicIndex ? activeTopicIndex - 1 : activeTopicIndex, normalizedTopics.length - 1));
+    setTopics(normalizedTopics);
+    setActiveTopicIndex(nextActiveIndex);
+    resetTimer();
+  };
+
   return (
     <DhikrLayout>
-      <div className="max-w-3xl mx-auto space-y-6 animate-fade-in-up">
+      <div className="max-w-6xl mx-auto space-y-6 animate-fade-in-up">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center"><BookOpen size={20} className="text-primary" /></div>
           <div><h1 className="text-2xl font-bold">اجتماع جديد</h1><p className="text-muted-foreground text-sm">أدخل بيانات الاجتماع</p></div>
         </div>
 
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
+        <main className="order-2 lg:order-1 min-w-0 space-y-6">
         {/* Meeting Info */}
         <Card className="glass border-border/50">
           <CardHeader className="pb-3"><CardTitle className="text-base flex items-center gap-2"><Calendar size={16} className="text-primary" />بيانات الاجتماع</CardTitle></CardHeader>
@@ -194,18 +289,18 @@ export default function NewMeeting() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2"><ClipboardList size={16} className="text-primary" />محاور الاجتماع</CardTitle>
-              <Button size="sm" variant="outline" onClick={() => setTopics([...topics, { title: "", description: "" }])}><Plus size={14} className="ml-1" />إضافة محور</Button>
+              <Button size="sm" variant="outline" onClick={() => { setTopics([...topics, { title: "", description: "" }]); setActiveTopicIndex(topics.length); resetTimer(); }}><Plus size={14} className="ml-1" />إضافة محور</Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {topics.map((item, idx) => (
-              <div key={idx} className="flex items-start gap-2">
-                <div className="w-7 h-7 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-2">{idx + 1}</div>
+              <div key={idx} className={`flex items-start gap-2 rounded-xl p-1 transition-colors ${activeTopicIndex === idx ? "bg-primary/5" : ""}`}>
+                <button type="button" onClick={() => selectActiveTopic(idx)} aria-label={`تحديد المحور ${idx + 1} كمحور حالي`} className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-2 transition-colors ${item.isCompleted ? "bg-emerald-500 text-white" : activeTopicIndex === idx ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}>{item.isCompleted ? <CheckCircle2 size={15} /> : idx + 1}</button>
                 <div className="flex-1 space-y-1.5">
                   <Input value={item.title} onChange={(e) => { const u = [...topics]; u[idx].title = e.target.value; setTopics(u); }} placeholder="عنوان المحور" />
                   <Textarea value={item.description} onChange={(e) => { const u = [...topics]; u[idx].description = e.target.value; setTopics(u); }} placeholder="ملاحظات (اختياري)" rows={2} className="resize-none text-sm" />
                 </div>
-                <Button size="icon" variant="ghost" className="text-destructive hover:text-destructive mt-1" onClick={() => setTopics(topics.filter((_, i) => i !== idx))}><X size={16} /></Button>
+                <Button size="icon" variant="ghost" className="text-destructive hover:text-destructive mt-1" onClick={() => removeTopic(idx)}><X size={16} /></Button>
               </div>
             ))}
           </CardContent>
@@ -286,6 +381,55 @@ export default function NewMeeting() {
           <Button onClick={handleSubmit} disabled={isLoading} className="gap-2">
             <Save size={16} />{isLoading ? "جاري الحفظ..." : "حفظ الاجتماع"}
           </Button>
+        </div>
+        </main>
+
+        <aside className="order-1 lg:order-2 space-y-4 lg:sticky lg:top-6">
+          <Card className={`border shadow-sm ${hasTimerExceeded ? "border-red-400 bg-red-50/40" : "border-primary/20 bg-primary/[0.03]"}`}>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2"><Clock3 size={17} className={hasTimerExceeded ? "text-red-600" : "text-primary"} />مؤقت المحور</CardTitle>
+              <p className="text-xs text-muted-foreground truncate" title={activeTopicTitle}>الحالي: {activeTopicTitle}</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Label className="text-xs">مدة المحور (دقيقة)</Label>
+                  <Input type="number" min={1} max={120} value={topicDurationMinutes} onChange={(event) => setTopicDurationMinutes(Number(event.target.value) || 1)} className="mt-1 text-center tabular-nums" />
+                </div>
+                <Button size="icon" variant="outline" title="إعادة ضبط المؤقت" onClick={() => resetTimer()}><TimerReset size={16} /></Button>
+              </div>
+              <div className={`rounded-2xl py-4 text-center font-mono text-4xl font-bold tracking-wider ${hasTimerExceeded ? "bg-red-100 text-red-700" : "bg-background text-foreground"}`} aria-live="polite">
+                {formatMeetingCountdown(remainingSeconds)}
+              </div>
+              {hasTimerExceeded && <div className="flex items-start gap-2 rounded-xl bg-red-100 px-3 py-2 text-xs leading-5 text-red-700"><BellRing size={15} className="mt-0.5 shrink-0" />تجاوز المحور الوقت المحدد. أضف دقيقة أو انتقل للمحور التالي.</div>}
+              <div className="grid grid-cols-3 gap-2">
+                <Button size="sm" variant="outline" onClick={addMinute}>+1 د</Button>
+                <Button size="sm" onClick={toggleTimer} className="gap-1">{isTimerRunning ? <Pause size={14} /> : <Play size={14} />}{isTimerRunning ? "إيقاف" : "بدء"}</Button>
+                <Button size="sm" variant="outline" onClick={() => resetTimer()}><RotateCcw size={14} /></Button>
+              </div>
+              <Button size="sm" variant="secondary" className="w-full gap-1" onClick={completeActiveTopic}><CheckCircle2 size={15} />إنهاء المحور</Button>
+            </CardContent>
+          </Card>
+
+          <Card className="glass border-border/60">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-2"><CardTitle className="text-base flex items-center gap-2"><ListChecks size={17} className="text-primary" />تقدّم الاجتماع</CardTitle><span className="text-xs font-semibold text-primary">{meetingProgress}%</span></div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="تقدّم محاور الاجتماع" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meetingProgress}><div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${meetingProgress}%` }} /></div>
+              <p className="text-xs text-muted-foreground">تم إنجاز {completedTopics} من {configuredTopics.length} محاور مسجلة</p>
+              {configuredTopics.length > 0 ? <div className="space-y-1.5">{topics.map((topic, index) => topic.title.trim() && <button type="button" key={`${topic.title}-${index}`} onClick={() => selectActiveTopic(index)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-right text-xs transition-colors ${activeTopicIndex === index ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}><span className={`h-2 w-2 rounded-full ${topic.isCompleted ? "bg-emerald-500" : activeTopicIndex === index ? "bg-primary" : "bg-muted-foreground/40"}`} /><span className="truncate">{topic.title}</span></button>)}</div> : <p className="text-xs text-muted-foreground">أضف عناوين المحاور ليظهر التقدّم.</p>}
+            </CardContent>
+          </Card>
+
+          <Card className="border-violet-200 bg-violet-50/30 shadow-sm">
+            <CardHeader className="pb-3"><CardTitle className="text-base flex items-center gap-2"><FileText size={17} className="text-violet-600" />ملخص حيّ للمحضر</CardTitle><p className="text-xs font-normal text-muted-foreground">يتحدّث تلقائياً عند كتابة توصية أو فكرة.</p></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2"><div className="flex items-center justify-between text-xs font-semibold text-violet-700"><span>التوصيات</span><span>{recommendations.filter((recommendation) => recommendation.title.trim() || recommendation.description.trim()).length}</span></div>{recommendations.filter((recommendation) => recommendation.title.trim() || recommendation.description.trim()).slice(0, 3).map((recommendation, index) => <div key={`${recommendation.title}-${index}`} className="rounded-lg bg-white/80 px-2.5 py-2 text-xs shadow-sm"><p className="font-medium text-foreground line-clamp-1">{recommendation.title || `توصية ${index + 1} قيد التحرير`}</p>{recommendation.description && <p className="mt-0.5 text-muted-foreground line-clamp-2">{recommendation.description}</p>}</div>)}{recommendations.filter((recommendation) => recommendation.title.trim() || recommendation.description.trim()).length === 0 && <p className="rounded-lg border border-dashed border-violet-200 px-2.5 py-2 text-xs text-muted-foreground">ستظهر التوصيات هنا تلقائياً.</p>}</div>
+              <div className="space-y-2"><div className="flex items-center justify-between text-xs font-semibold text-amber-700"><span>الأفكار</span><span>{ideas.filter((idea) => idea.title.trim() || idea.description.trim()).length}</span></div>{ideas.filter((idea) => idea.title.trim() || idea.description.trim()).slice(0, 3).map((idea, index) => <div key={`${idea.title}-${index}`} className="rounded-lg bg-amber-50/80 px-2.5 py-2 text-xs shadow-sm"><p className="font-medium text-foreground line-clamp-1">{idea.title || `فكرة ${index + 1} قيد التحرير`}</p>{idea.description && <p className="mt-0.5 text-muted-foreground line-clamp-2">{idea.description}</p>}</div>)}{ideas.filter((idea) => idea.title.trim() || idea.description.trim()).length === 0 && <p className="rounded-lg border border-dashed border-amber-200 px-2.5 py-2 text-xs text-muted-foreground">ستظهر الأفكار هنا تلقائياً.</p>}</div>
+            </CardContent>
+          </Card>
+        </aside>
         </div>
       </div>
     </DhikrLayout>

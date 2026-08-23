@@ -6,9 +6,23 @@ import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
 import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
+import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
+
+describe("meeting tools", () => {
+  it("formats the countdown safely for the meeting timer", () => {
+    expect(formatMeetingCountdown(610)).toBe("10:10");
+    expect(formatMeetingCountdown(-5)).toBe("00:00");
+  });
+
+  it("calculates meeting progress within valid bounds", () => {
+    expect(getMeetingProgress(2, 4)).toBe(50);
+    expect(getMeetingProgress(5, 4)).toBe(100);
+    expect(getMeetingProgress(0, 0)).toBe(0);
+  });
+});
 
 function createAuthContext(): { ctx: TrpcContext } {
   const user: AuthenticatedUser = {

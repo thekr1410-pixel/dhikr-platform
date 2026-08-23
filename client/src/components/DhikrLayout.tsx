@@ -115,17 +115,17 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
           {NAV_ITEMS.map((item) => {
             const isActive = item.href === "/" ? location === "/" : location.startsWith(item.href);
             return (
-              <Link key={item.href} href={item.href}>
-                <a
-                  className={cn(
-                    "sidebar-nav-item",
-                    isActive && "active"
-                  )}
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <item.icon size={18} />
-                  <span>{item.label}</span>
-                </a>
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "sidebar-nav-item",
+                  isActive && "active"
+                )}
+                onClick={() => setSidebarOpen(false)}
+              >
+                <item.icon size={18} />
+                <span>{item.label}</span>
               </Link>
             );
           })}
@@ -135,18 +135,16 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
         <div className="px-3 py-4 border-t border-sidebar-border">
           {isAuthenticated && user ? (
             <div className="space-y-2">
-              <Link href="/profile">
-                <a className="sidebar-nav-item" onClick={() => setSidebarOpen(false)}>
-                  <Avatar className="w-7 h-7">
-                    <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs">
-                      {user.name?.charAt(0) ?? "م"}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{user.name ?? "المستخدم"}</p>
-                    <p className="text-xs text-sidebar-foreground/50 truncate">مهامي</p>
-                  </div>
-                </a>
+              <Link href="/profile" className="sidebar-nav-item" onClick={() => setSidebarOpen(false)}>
+                <Avatar className="w-7 h-7">
+                  <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs">
+                    {user.name?.charAt(0) ?? "م"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{user.name ?? "المستخدم"}</p>
+                  <p className="text-xs text-sidebar-foreground/50 truncate">مهامي</p>
+                </div>
               </Link>
               <button
                 className="sidebar-nav-item w-full text-destructive hover:text-destructive"
@@ -189,15 +187,13 @@ export default function DhikrLayout({ children }: DhikrLayoutProps) {
 
           <div className="flex items-center gap-2 mr-auto">
             {isAuthenticated && user && (
-              <Link href="/profile">
-                <a className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-                  <Avatar className="w-8 h-8">
-                    <AvatarFallback className="bg-primary text-primary-foreground text-sm font-bold">
-                      {user.name?.charAt(0) ?? "م"}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="hidden sm:block text-sm font-medium">{user.name}</span>
-                </a>
+              <Link href="/profile" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <Avatar className="w-8 h-8">
+                  <AvatarFallback className="bg-primary text-primary-foreground text-sm font-bold">
+                    {user.name?.charAt(0) ?? "م"}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="hidden sm:block text-sm font-medium">{user.name}</span>
               </Link>
             )}
           </div>
