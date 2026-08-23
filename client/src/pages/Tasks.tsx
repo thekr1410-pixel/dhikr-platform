@@ -343,13 +343,44 @@ function TaskRow({
   fileInputRef, handleUploadFiles,
   createEvidence, deleteEvidence,
 }: any) {
+  const [, setLocation] = useLocation();
   const st = statusMap[item.status] ?? statusMap["لم يتم"];
   const StIcon = st.icon;
   const itemKey = isRec ? `rec-${item.recommendationId}` : `task-${item.id}`;
   const getAssigneeName = (t: any) => t.assignee === "أخرى" ? (t.assigneeOther || "غير محدد") : t.assignee;
+  const openItem = () => {
+    if (isRec) {
+      setLocation(`/recommendations/${item.recommendationId}`);
+      return;
+    }
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditDesc(item.description ?? "");
+    setEditAssignee(item.assignee);
+    setEditAssigneeOther(item.assigneeOther ?? "");
+    setEditStatus(item.status);
+    setEditDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
+  };
+  const isInteractiveTarget = (target: EventTarget | null) =>
+    target instanceof Element && Boolean(target.closest("button, a, input, textarea, label, [role='combobox'], [role='option']"));
+  const handleRowClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (!isInteractiveTarget(event.target)) openItem();
+  };
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    openItem();
+  };
 
   return (
-    <Card className={cn("glass border-border/50", isRec && "border-r-2 border-r-blue-400/60")}>
+    <Card
+      className={cn("glass border-border/50 cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isRec && "border-r-2 border-r-blue-400/60")}
+      role="link"
+      tabIndex={0}
+      aria-label={`فتح ${isRec ? "التوصية" : "المهمة"}: ${item.title}`}
+      onClick={handleRowClick}
+      onKeyDown={handleRowKeyDown}
+    >
       <CardContent className="p-4">
         {!isRec && editingId === item.id ? (
           <EditTaskForm
