@@ -6,12 +6,12 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
   Award, CheckCircle2, ExternalLink, FileText, Image,
-  Link2, Search, Shield, File, Images,
+  Link2, Search, Shield, File, Images, Video,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 type SourceFilter = "all" | "recommendations" | "tasks";
-type TypeFilter = "all" | "image" | "pdf" | "document" | "link";
+type TypeFilter = "all" | "image" | "video" | "pdf" | "document" | "link";
 
 type EvidenceItem = {
   id: number;
@@ -26,6 +26,7 @@ type EvidenceItem = {
 
 const evidenceTypeMeta: Record<string, { label: string; icon: typeof Image; tone: string; tile: string }> = {
   "صورة": { label: "صورة", icon: Image, tone: "text-violet-600 bg-violet-100", tile: "from-violet-50 to-fuchsia-50" },
+  "فيديو": { label: "فيديو", icon: Video, tone: "text-amber-700 bg-amber-100", tile: "from-amber-50 to-orange-50" },
   "PDF": { label: "PDF", icon: FileText, tone: "text-red-600 bg-red-100", tile: "from-red-50 to-orange-50" },
   "Word": { label: "مستند Word", icon: FileText, tone: "text-blue-600 bg-blue-100", tile: "from-blue-50 to-cyan-50" },
   "رابط": { label: "رابط", icon: Link2, tone: "text-teal-700 bg-teal-100", tile: "from-teal-50 to-emerald-50" },
@@ -39,6 +40,7 @@ function getTypeMeta(type: string) {
 function matchesTypeFilter(evidence: EvidenceItem, filter: TypeFilter) {
   if (filter === "all") return true;
   if (filter === "image") return evidence.type === "صورة";
+  if (filter === "video") return evidence.type === "فيديو";
   if (filter === "pdf") return evidence.type === "PDF";
   if (filter === "document") return evidence.type === "Word" || evidence.type === "أخرى";
   return evidence.type === "رابط";
@@ -54,6 +56,7 @@ function EvidenceTile({ evidence }: { evidence: EvidenceItem }) {
   const meta = getTypeMeta(evidence.type);
   const Icon = meta.icon;
   const isImage = evidence.type === "صورة";
+  const isVideo = evidence.type === "فيديو";
 
   return (
     <a
@@ -72,6 +75,8 @@ function EvidenceTile({ evidence }: { evidence: EvidenceItem }) {
                 alt={evidence.name}
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
+            ) : isVideo ? (
+              <video src={evidence.url} muted playsInline preload="metadata" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
             ) : (
               <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm", meta.tone)}>
                 <Icon size={24} />
@@ -154,6 +159,7 @@ export default function ArchivePage() {
   const typeCounts = {
     all: allEvidences.length,
     image: allEvidences.filter((evidence) => evidence.type === "صورة").length,
+    video: allEvidences.filter((evidence) => evidence.type === "فيديو").length,
     pdf: allEvidences.filter((evidence) => evidence.type === "PDF").length,
     document: allEvidences.filter((evidence) => evidence.type === "Word" || evidence.type === "أخرى").length,
     link: allEvidences.filter((evidence) => evidence.type === "رابط").length,
@@ -168,6 +174,7 @@ export default function ArchivePage() {
   const typeFilters: { key: TypeFilter; label: string; count: number }[] = [
     { key: "all", label: "كل الشواهد", count: typeCounts.all },
     { key: "image", label: "الصور", count: typeCounts.image },
+    { key: "video", label: "الفيديوهات", count: typeCounts.video },
     { key: "pdf", label: "PDF", count: typeCounts.pdf },
     { key: "document", label: "المستندات", count: typeCounts.document },
     { key: "link", label: "الروابط", count: typeCounts.link },
@@ -185,9 +192,10 @@ export default function ArchivePage() {
         </div>
 
         {!isLoading && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <StatCard label="إجمالي الشواهد" value={allEvidences.length} icon={Shield} tone="bg-primary/10 text-primary" />
             <StatCard label="الصور" value={typeCounts.image} icon={Images} tone="bg-violet-100 text-violet-600" />
+            <StatCard label="الفيديوهات" value={typeCounts.video} icon={Video} tone="bg-amber-100 text-amber-700" />
             <StatCard label="الملفات والمستندات" value={typeCounts.pdf + typeCounts.document} icon={FileText} tone="bg-red-100 text-red-600" />
             <StatCard label="الروابط" value={typeCounts.link} icon={Link2} tone="bg-teal-100 text-teal-700" />
           </div>

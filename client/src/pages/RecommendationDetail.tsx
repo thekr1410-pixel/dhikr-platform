@@ -29,6 +29,7 @@ import {
   TrendingUp,
   Upload,
   User,
+  Video,
   X,
   Zap,
 } from "lucide-react";
@@ -66,9 +67,10 @@ const statusBadgeMap: Record<string, string> = {
 };
 
 // Map file extensions → evidence type
-function getEvidenceType(file: File): "صورة" | "PDF" | "Word" | "أخرى" {
+function getEvidenceType(file: File): "صورة" | "فيديو" | "PDF" | "Word" | "أخرى" {
   const name = file.name.toLowerCase();
   if (file.type.startsWith("image/")) return "صورة";
+  if (file.type.startsWith("video/") || /\.(mp4|mov|webm|avi|mkv|m4v)$/i.test(name)) return "فيديو";
   if (name.endsWith(".pdf") || file.type === "application/pdf") return "PDF";
   if (name.endsWith(".doc") || name.endsWith(".docx") || file.type.includes("word")) return "Word";
   return "أخرى";
@@ -222,11 +224,11 @@ export default function RecommendationDetail() {
   const [uploadProgress, setUploadProgress] = useState<number>(0); // 0-100 per file
   const [fileReadProgress, setFileReadProgress] = useState<number>(0); // reading phase
   // Multiple links queue
-  interface LinkRow { name: string; url: string; type: "صورة" | "PDF" | "Word" | "رابط" | "أخرى"; }
+  interface LinkRow { name: string; url: string; type: "صورة" | "فيديو" | "PDF" | "Word" | "رابط" | "أخرى"; }
   const [linkRows, setLinkRows] = useState<LinkRow[]>([{ name: "", url: "", type: "رابط" }]);
 
   // legacy single-file state (kept for compat)
-  const [evidenceType, setEvidenceType] = useState<"صورة" | "PDF" | "Word" | "رابط" | "أخرى">("رابط");
+  const [evidenceType, setEvidenceType] = useState<"صورة" | "فيديو" | "PDF" | "Word" | "رابط" | "أخرى">("رابط");
   const [evidenceName, setEvidenceName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -391,6 +393,7 @@ export default function RecommendationDetail() {
 
   const evidenceIcon = (type: string) => {
     if (type === "صورة") return <Image size={14} className="text-primary" />;
+    if (type === "فيديو") return <Video size={14} className="text-amber-600" />;
     if (type === "PDF") return <FileText size={14} className="text-red-500" />;
     if (type === "Word") return <FileText size={14} className="text-blue-500" />;
     if (type === "رابط") return <Link2 size={14} className="text-primary" />;
@@ -724,7 +727,7 @@ export default function RecommendationDetail() {
                             <Select value={row.type} onValueChange={(v) => { const u=[...linkRows]; u[i].type=v as any; setLinkRows(u); }}>
                               <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
                               <SelectContent>{
-                                ["رابط","صورة","PDF","Word","أخرى"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)
+                                ["رابط","صورة","فيديو","PDF","Word","أخرى"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)
                               }</SelectContent>
                             </Select>
                           </div>

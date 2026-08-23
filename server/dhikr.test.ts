@@ -5,6 +5,7 @@ import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/
 import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
 import { shouldCreateDraftForImmediateEvidence, shouldDeleteDraftOnCancel } from "../client/src/lib/newTaskDraft";
 import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
+import { getUploadedEvidenceType } from "./evidenceType";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -220,5 +221,13 @@ describe("bulk deletion confirmation", () => {
     expect(isDeleteAllConfirmed(" حذف ")).toBe(true);
     expect(isDeleteAllConfirmed("حذڤ")).toBe(false);
     expect(isDeleteAllConfirmed("")).toBe(false);
+  });
+});
+
+describe("uploaded evidence type", () => {
+  it("classifies common video formats as video evidence", () => {
+    expect(getUploadedEvidenceType("video/mp4", "إنجاز.mp4")).toBe("فيديو");
+    expect(getUploadedEvidenceType("application/octet-stream", "meeting.webm")).toBe("فيديو");
+    expect(getUploadedEvidenceType("image/png", "proof.png")).toBe("صورة");
   });
 });

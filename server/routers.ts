@@ -385,7 +385,7 @@ export const appRouter = router({
       .input(
         z.object({
           recommendationId: z.number(),
-          type: z.enum(["صورة", "PDF", "Word", "رابط", "أخرى"]),
+          type: z.enum(["صورة", "فيديو", "PDF", "Word", "رابط", "أخرى"]),
           name: z.string().min(1),
           url: z.string().min(1),
           fileKey: z.string().optional(),
@@ -404,7 +404,7 @@ export const appRouter = router({
           fileName: z.string(),
           mimeType: z.string(),
           base64Data: z.string(),
-          type: z.enum(["صورة", "PDF", "Word", "أخرى"]),
+          type: z.enum(["صورة", "فيديو", "PDF", "Word", "أخرى"]),
         })
       )
       .mutation(async ({ input }) => {
@@ -592,7 +592,7 @@ export const appRouter = router({
     createEvidence: protectedProcedure
       .input(z.object({
         taskId: z.number(),
-        type: z.enum(["صورة", "PDF", "Word", "رابط", "أخرى"]),
+        type: z.enum(["صورة", "فيديو", "PDF", "Word", "رابط", "أخرى"]),
         name: z.string().min(1),
         url: z.string().min(1),
       }))
@@ -603,7 +603,7 @@ export const appRouter = router({
         fileName: z.string(),
         mimeType: z.string(),
         base64Data: z.string(),
-        type: z.enum(["صورة", "PDF", "Word", "أخرى"]),
+        type: z.enum(["صورة", "فيديو", "PDF", "Word", "أخرى"]),
       }))
       .mutation(async ({ input }) => {
         const buffer = Buffer.from(input.base64Data, "base64");

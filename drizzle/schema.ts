@@ -121,7 +121,7 @@ export type InsertRecommendation = typeof recommendations.$inferInsert;
 export const evidences = mysqlTable("evidences", {
   id: int("id").autoincrement().primaryKey(),
   recommendationId: int("recommendationId").notNull(),
-  type: mysqlEnum("type", ["صورة", "PDF", "Word", "رابط", "أخرى"]).notNull(),
+  type: mysqlEnum("type", ["صورة", "فيديو", "PDF", "Word", "رابط", "أخرى"]).notNull(),
   name: varchar("name", { length: 300 }).notNull(),
   url: text("url").notNull(),
   fileKey: varchar("fileKey", { length: 500 }),
@@ -184,7 +184,7 @@ export type InsertTask = typeof tasks.$inferInsert;
 export const taskEvidences = mysqlTable("task_evidences", {
   id: int("id").autoincrement().primaryKey(),
   taskId: int("taskId").notNull(),
-  type: mysqlEnum("type", ["صورة", "PDF", "Word", "رابط", "أخرى"]).notNull(),
+  type: mysqlEnum("type", ["صورة", "فيديو", "PDF", "Word", "رابط", "أخرى"]).notNull(),
   name: varchar("name", { length: 300 }).notNull(),
   url: text("url").notNull(),
   fileKey: varchar("fileKey", { length: 500 }),

@@ -4,23 +4,12 @@ import { createEvidence, createTaskEvidence } from "./db";
 import { storagePut } from "./storage";
 import { verifySession } from "./_core/context";
 import { updateRecommendation } from "./db";
+import { getUploadedEvidenceType } from "./evidenceType";
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 }, // 50MB per file
 });
-
-function getEvidenceType(mimeType: string, fileName: string): "صورة" | "PDF" | "Word" | "أخرى" {
-  if (mimeType.startsWith("image/")) return "صورة";
-  if (mimeType === "application/pdf" || fileName.endsWith(".pdf")) return "PDF";
-  if (
-    mimeType.includes("word") ||
-    fileName.endsWith(".doc") ||
-    fileName.endsWith(".docx")
-  )
-    return "Word";
-  return "أخرى";
-}
 
 // Generate an ASCII-safe storage key (storage backend rejects non-ASCII paths)
 function safeStorageKey(prefix: string, fileName: string): string {
@@ -71,7 +60,7 @@ export function registerUploadRoutes(app: Router | any) {
           const { key, url } = await storagePut(fileKey, file.buffer, file.mimetype);
           await createEvidence({
             recommendationId,
-            type: getEvidenceType(file.mimetype, displayName),
+            type: getUploadedEvidenceType(file.mimetype, displayName),
             name: displayName,
             url,
             fileKey: key,
@@ -118,7 +107,7 @@ export function registerUploadRoutes(app: Router | any) {
           const { key, url } = await storagePut(fileKey, file.buffer, file.mimetype);
           await createTaskEvidence({
             taskId,
-            type: getEvidenceType(file.mimetype, displayName),
+            type: getUploadedEvidenceType(file.mimetype, displayName),
             name: displayName,
             url,
             fileKey: key,

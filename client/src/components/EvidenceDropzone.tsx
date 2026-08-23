@@ -65,14 +65,14 @@ export function EvidenceDropzone({ onFiles, disabled = false, mode = "auto", com
           {mode === "auto" ? "يمكنك أيضاً لصق صورة هنا — يبدأ الرفع تلقائياً" : "يمكنك أيضاً لصق صورة هنا — تُرفع عند حفظ المهمة"}
         </p>
       )}
-      <p className={cn("text-muted-foreground", compact ? "text-[10px] mt-1" : "text-xs mt-1.5")}>PDF، Word، صور — حد أقصى {EVIDENCE_MAX_SIZE_MB}MB لكل ملف</p>
+      <p className={cn("text-muted-foreground", compact ? "text-[10px] mt-1" : "text-xs mt-1.5")}>PDF، Word، صور، فيديو — حد أقصى {EVIDENCE_MAX_SIZE_MB}MB لكل ملف</p>
       <input
         ref={inputRef}
         type="file"
         className="hidden"
         multiple
         disabled={disabled}
-        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
+        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff,.mp4,.mov,.webm,.avi,.mkv,.m4v,video/*"
         onChange={(event) => {
           receiveFiles(Array.from(event.target.files ?? []));
           event.target.value = "";
