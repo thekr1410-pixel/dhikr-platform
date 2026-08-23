@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { EvidenceDropzone } from "@/components/EvidenceDropzone";
 import { trpc } from "@/lib/trpc";
 import { getAchievementDestination, getTaskIdFromLocation } from "@/lib/achievementNavigation";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import {
   Clock, Edit, ExternalLink, FileText, Loader2, Plus, Save,
   Sparkles, Star, Trash2, Upload, User, X, Zap,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 
@@ -164,7 +165,6 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
   const [newLinks, setNewLinks] = useState<{name: string; url: string}[]>([{ name: "", url: "" }]);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const createEvidence = trpc.tasks.createEvidence.useMutation({
     onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setNewLinks([{ name: "", url: "" }]); }
@@ -297,21 +297,7 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
               </div>
               {evidenceMode === "file" ? (
                 <>
-                  <div className={cn("border-2 border-dashed border-primary/30 rounded-xl p-3 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60")}
-                    onClick={() => { if (!uploading) editFileInputRef.current?.click(); }}>
-                    {uploading ? <Loader2 size={16} className="mx-auto mb-1 text-primary animate-spin" /> : <Upload size={16} className="mx-auto mb-1 text-primary/50" />}
-                    <p className="text-xs text-muted-foreground">{uploading ? "جاري رفع الملف..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
-                    <input ref={editFileInputRef} type="file" className="hidden" multiple
-                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
-                      disabled={uploading}
-                      onChange={(e: any) => {
-                        const selectedFiles = Array.from(e.target.files ?? []) as File[];
-                        const acceptedFiles = selectedFiles.filter((file) => file.size / 1024 / 1024 <= MAX_MB);
-                        if (acceptedFiles.length < selectedFiles.length) toast.error(`حجم الملف يجب ألا يتجاوز ${MAX_MB}MB`);
-                        e.target.value = "";
-                        void handleUploadNewFiles(acceptedFiles);
-                      }} />
-                  </div>
+                  <EvidenceDropzone onFiles={(files) => { void handleUploadNewFiles(files); }} disabled={uploading} compact />
                   {newFiles.length > 0 && (
                     <div className="mt-2 space-y-1">
                       {newFiles.map((f: any, i: number) => (
@@ -520,17 +506,7 @@ function TaskRow({
                       </div>
                       {evidenceMode === "file" ? (
                         <>
-                          <div className={cn("border-2 border-dashed border-primary/30 rounded-xl p-4 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60")} onClick={() => { if (!uploading) fileInputRef.current?.click(); }}>
-                            {uploading ? <Loader2 size={20} className="mx-auto mb-1 text-primary animate-spin" /> : <Upload size={20} className="mx-auto mb-1 text-primary/50" />}
-                            <p className="text-xs text-muted-foreground">{uploading ? "جاري رفع الملفات..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
-                            <input ref={fileInputRef} type="file" className="hidden" multiple disabled={uploading} accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp" onChange={(event) => {
-                              const chosenFiles = Array.from(event.target.files ?? []) as File[];
-                              const acceptedFiles = chosenFiles.filter((file) => file.size / 1024 / 1024 <= MAX_MB);
-                              if (acceptedFiles.length < chosenFiles.length) toast.error(`حجم الملف يجب ألا يتجاوز ${MAX_MB}MB`);
-                              event.target.value = "";
-                              if (acceptedFiles.length > 0) { setSelectedFiles(acceptedFiles); void handleUploadFiles(item.id, acceptedFiles); }
-                            }} />
-                          </div>
+                          <EvidenceDropzone onFiles={(files) => { setSelectedFiles(files); void handleUploadFiles(item.id, files); }} disabled={uploading} compact />
                           {selectedFiles.length > 0 && <div className="space-y-1">{selectedFiles.map((f: any, i: number) => (<div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border text-xs"><span className="flex-1 truncate">{f.name}</span><Loader2 size={11} className="text-primary animate-spin" /></div>))}</div>}
                           {uploading && <div className="h-1.5 bg-muted rounded-full overflow-hidden"><div className="h-full bg-primary transition-all duration-300" style={{ width: `${uploadProgress}%` }} /></div>}
                           <div className="flex gap-2 justify-end">
@@ -569,7 +545,6 @@ export default function Tasks() {
   const { isAuthenticated } = useAuth();
   const search = useSearch();
   const utils = trpc.useUtils();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<"active" | "done">("active");
   const [filter, setFilter] = useState("الكل");
@@ -592,7 +567,6 @@ export default function Tasks() {
   const [newTaskLinks, setNewTaskLinks] = useState<{name: string; url: string}[]>([]);
   const [showNewTaskEvidence, setShowNewTaskEvidence] = useState(false);
   const [newTaskEvidenceMode, setNewTaskEvidenceMode] = useState<"file" | "link">("file");
-  const newTaskFileInputRef = useRef<HTMLInputElement>(null);
   const [pendingNewTasks, setPendingNewTasks] = useState<NewTaskDraft[]>([]);
   const [isSavingTaskBatch, setIsSavingTaskBatch] = useState(false);
 
@@ -797,7 +771,7 @@ export default function Tasks() {
   const ACTIVE_FILTERS = ["الكل", "لم يتم", "جاري التنفيذ", "ملغاة"];
   const filteredActive = filter === "الكل" ? activeItems : activeItems.filter((t: any) => t.status === filter);
 
-  const taskProps = { isAuthenticated, editingId, setEditingId, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, setConfirmDeleteId, expandedId, setExpandedId, evidenceTaskId, setEvidenceTaskId, evidenceMode, setEvidenceMode, evidenceName, setEvidenceName, evidenceUrl, setEvidenceUrl, selectedFiles, setSelectedFiles, uploading, uploadProgress, fileInputRef, handleUploadFiles, createEvidence, deleteEvidence };
+  const taskProps = { isAuthenticated, editingId, setEditingId, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, setConfirmDeleteId, expandedId, setExpandedId, evidenceTaskId, setEvidenceTaskId, evidenceMode, setEvidenceMode, evidenceName, setEvidenceName, evidenceUrl, setEvidenceUrl, selectedFiles, setSelectedFiles, uploading, uploadProgress, handleUploadFiles, createEvidence, deleteEvidence };
 
   return (
     <DhikrLayout>
@@ -901,23 +875,7 @@ export default function Tasks() {
                     </div>
                     {newTaskEvidenceMode === "file" ? (
                       <>
-                        <div
-                          className="border-2 border-dashed border-primary/30 rounded-xl p-4 text-center cursor-pointer hover:border-primary/60 transition-all"
-                          onClick={() => newTaskFileInputRef.current?.click()}
-                        >
-                          <Upload size={18} className="mx-auto mb-1 text-primary/50" />
-                          <p className="text-xs text-muted-foreground">اضغط لاختيار ملف أو أكثر (PDF, Word, صور)</p>
-                          <input
-                            ref={newTaskFileInputRef}
-                            type="file" className="hidden" multiple
-                            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp"
-                            onChange={(e) => {
-                              const files = Array.from(e.target.files ?? []).filter(f => f.size / 1024 / 1024 <= 30);
-                              setNewTaskFiles(p => [...p, ...files]);
-                              e.target.value = "";
-                            }}
-                          />
-                        </div>
+                          <EvidenceDropzone onFiles={(files) => setNewTaskFiles((existing) => [...existing, ...files])} disabled={isSavingTaskBatch} mode="queue" compact />
                         {newTaskFiles.length > 0 && (
                           <div className="space-y-1">
                             {newTaskFiles.map((f, i) => (

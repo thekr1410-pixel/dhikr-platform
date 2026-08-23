@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { appRouter } from "./routers";
 import { COOKIE_NAME } from "../shared/const";
 import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/lib/achievementNavigation";
+import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -184,5 +185,16 @@ describe("achievement navigation", () => {
     expect(getTaskIdFromLocation("/tasks?tab=done&task=17")).toBe(17);
     expect(getTaskIdFromLocation("?tab=done&task=17")).toBe(17);
     expect(getTaskIdFromLocation("/tasks?task=abc")).toBeNull();
+  });
+});
+
+describe("evidence file input", () => {
+  it("accepts files up to the configured size and rejects larger files", () => {
+    const megabyte = 1024 * 1024;
+    const files = [{ size: 30 * megabyte }, { size: 30 * megabyte + 1 }];
+    const result = partitionEvidenceFiles(files);
+
+    expect(result.accepted).toEqual([files[0]]);
+    expect(result.rejected).toEqual([files[1]]);
   });
 });

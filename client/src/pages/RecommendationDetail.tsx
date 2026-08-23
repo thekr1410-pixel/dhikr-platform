@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { EvidenceDropzone } from "@/components/EvidenceDropzone";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
@@ -304,23 +305,6 @@ export default function RecommendationDetail() {
   };
 
   // Handle multi-file selection
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    const valid: File[] = [];
-    for (const file of files) {
-      if (file.size / 1024 / 1024 > MAX_FILE_MB) {
-        toast.error(`حجم الملف "${file.name}" يتجاوز ${MAX_FILE_MB} ميجابايت`);
-      } else {
-        valid.push(file);
-      }
-    }
-    e.target.value = "";
-    if (valid.length > 0) {
-      setSelectedFiles(valid);
-      void handleUploadFiles(valid);
-    }
-  };
-
   // Upload all selected files using multipart/form-data (no base64 limit)
   const handleUploadFiles = async (filesToUpload: File[]) => {
     if (filesToUpload.length === 0) { toast.error("يرجى اختيار ملف واحد على الأقل"); return; }
@@ -637,18 +621,7 @@ export default function RecommendationDetail() {
                 {evidenceMode === "file" ? (
                   /* ===== MULTI-FILE UPLOAD ===== */
                   <div className="space-y-3">
-                    <div
-                      className={cn("border-2 border-dashed border-primary/30 rounded-xl p-5 text-center transition-all", uploading ? "cursor-wait opacity-70" : "cursor-pointer hover:border-primary/60 hover:bg-primary/5")}
-                      onClick={() => { if (!uploading) fileInputRef.current?.click(); }}
-                    >
-                      {uploading ? <Loader2 size={26} className="mx-auto mb-2 text-primary animate-spin" /> : <Upload size={26} className="mx-auto mb-2 text-primary/50" />}
-                      <p className="text-sm font-medium">{uploading ? "جاري رفع الملفات..." : "اضغط لاختيار ملف أو أكثر — يبدأ الرفع تلقائياً"}</p>
-                      <p className="text-xs text-muted-foreground mt-1">PDF ، Word ، صور (JPG, PNG) — حد أقصى {MAX_FILE_MB} MB لكل ملف</p>
-                      <input ref={fileInputRef} type="file" className="hidden" multiple
-                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff"
-                        disabled={uploading}
-                        onChange={handleFileChange} />
-                    </div>
+                    <EvidenceDropzone onFiles={(files) => { void handleUploadFiles(files); }} disabled={uploading} />
 
                     {/* Files queue */}
                     {selectedFiles.length > 0 && (
