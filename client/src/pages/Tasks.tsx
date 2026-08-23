@@ -1289,12 +1289,12 @@ export default function Tasks() {
             <CardContent className="p-6 space-y-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
-                <div><h3 className="font-bold">حذف جميع المهام</h3><p className="text-sm text-muted-foreground">سيتم حذف جميع المهام المباشرة نهائياً. لا يمكن التراجع عن هذا الإجراء.</p></div>
+                <div><h3 className="font-bold">تأكيد حذف جميع المهام</h3><p className="text-sm text-muted-foreground">سيتم حذف جميع المهام المباشرة نهائياً. لا يمكن التراجع عن هذا الإجراء.</p></div>
               </div>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" onClick={() => setConfirmDeleteAll(false)} disabled={deleteAllTasks.isPending}>إلغاء</Button>
                 <Button variant="destructive" onClick={() => deleteAllTasks.mutate()} disabled={deleteAllTasks.isPending} className="gap-1">
-                  <Trash2 size={14} />{deleteAllTasks.isPending ? "جاري الحذف..." : "حذف"}
+                  <Trash2 size={14} />{deleteAllTasks.isPending ? "جاري الحذف..." : "تأكيد حذف الكل"}
                 </Button>
               </div>
             </CardContent>
