@@ -4,6 +4,7 @@ import { COOKIE_NAME } from "../shared/const";
 import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/lib/achievementNavigation";
 import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
 import { shouldCreateDraftForImmediateEvidence, shouldDeleteDraftOnCancel } from "../client/src/lib/newTaskDraft";
+import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -210,5 +211,14 @@ describe("new task drafts", () => {
   it("creates one draft for the first immediate evidence and reuses it for later evidences", () => {
     expect(shouldCreateDraftForImmediateEvidence(null)).toBe(true);
     expect(shouldCreateDraftForImmediateEvidence(42)).toBe(false);
+  });
+});
+
+describe("bulk deletion confirmation", () => {
+  it("enables bulk deletion only when the exact Arabic confirmation word is entered", () => {
+    expect(isDeleteAllConfirmed("حذف")).toBe(true);
+    expect(isDeleteAllConfirmed(" حذف ")).toBe(true);
+    expect(isDeleteAllConfirmed("حذڤ")).toBe(false);
+    expect(isDeleteAllConfirmed("")).toBe(false);
   });
 });

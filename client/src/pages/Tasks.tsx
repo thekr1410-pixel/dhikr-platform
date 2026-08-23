@@ -11,6 +11,7 @@ import { EvidenceDropzone } from "@/components/EvidenceDropzone";
 import { trpc } from "@/lib/trpc";
 import { getAchievementDestination, getTaskIdFromLocation } from "@/lib/achievementNavigation";
 import { shouldCreateDraftForImmediateEvidence, shouldDeleteDraftOnCancel } from "@/lib/newTaskDraft";
+import { isDeleteAllConfirmed } from "@/lib/deletionConfirmation";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle, Award, Calendar, CheckCircle2, ChevronDown, ChevronUp,
@@ -553,6 +554,7 @@ export default function Tasks() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deleteAllConfirmationText, setDeleteAllConfirmationText] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [focusedTaskId, setFocusedTaskId] = useState<number | null>(null);
 
@@ -820,7 +822,7 @@ export default function Tasks() {
   const deleteDraftTask = trpc.tasks.delete.useMutation();
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
   const deleteEvidence = trpc.tasks.deleteEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تم الحذف"); } });
-  const deleteAllTasks = trpc.deleteAll.tasks.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع المهام"); setConfirmDeleteAll(false); } });
+  const deleteAllTasks = trpc.deleteAll.tasks.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم حذف جميع المهام"); setConfirmDeleteAll(false); setDeleteAllConfirmationText(""); } });
   const deleteRec = trpc.recommendations.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.recommendations.list.invalidate(); utils.dashboard.stats.invalidate(); utils.achievements.all.invalidate(); toast.success("تم حذف التوصية"); setConfirmDeleteRecId(null); } });
   const [confirmDeleteRecId, setConfirmDeleteRecId] = useState<number | null>(null);
   const [editingAchievementId, setEditingAchievementId] = useState<number | null>(null);
@@ -922,7 +924,7 @@ export default function Tasks() {
           </div>
           <div className="flex items-center gap-2">
             {isAuthenticated && allItems && allItems.filter((t: any) => t.source === "task").length > 0 && (
-              <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30" onClick={() => setConfirmDeleteAll(true)}>
+              <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30" onClick={() => { setDeleteAllConfirmationText(""); setConfirmDeleteAll(true); }}>
                 <Trash2 size={14} />حذف الكل
               </Button>
             )}
@@ -1287,13 +1289,17 @@ export default function Tasks() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <Card className="w-full max-w-sm glass shadow-2xl">
             <CardContent className="p-6 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
-                <div><h3 className="font-bold">تأكيد حذف جميع المهام</h3><p className="text-sm text-muted-foreground">سيتم حذف جميع المهام المباشرة نهائياً. لا يمكن التراجع عن هذا الإجراء.</p></div>
-              </div>
-              <div className="flex gap-2 justify-end">
-                <Button variant="outline" onClick={() => setConfirmDeleteAll(false)} disabled={deleteAllTasks.isPending}>إلغاء</Button>
-                <Button variant="destructive" onClick={() => deleteAllTasks.mutate()} disabled={deleteAllTasks.isPending} className="gap-1">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center"><Trash2 size={18} className="text-destructive" /></div>
+                  <div><h3 className="font-bold">تأكيد حذف جميع المهام</h3><p className="text-sm text-muted-foreground">سيتم حذف جميع المهام المباشرة نهائياً. لا يمكن التراجع عن هذا الإجراء.</p></div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="delete-all-confirmation" className="text-xs">اكتب كلمة <span className="font-bold text-destructive">حذف</span> لتفعيل زر الحذف</Label>
+                  <Input id="delete-all-confirmation" value={deleteAllConfirmationText} onChange={(event) => setDeleteAllConfirmationText(event.target.value)} placeholder="اكتب: حذف" autoComplete="off" />
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => { setConfirmDeleteAll(false); setDeleteAllConfirmationText(""); }} disabled={deleteAllTasks.isPending}>إلغاء</Button>
+                  <Button variant="destructive" onClick={() => deleteAllTasks.mutate()} disabled={deleteAllTasks.isPending || !isDeleteAllConfirmed(deleteAllConfirmationText)} className="gap-1">
                   <Trash2 size={14} />{deleteAllTasks.isPending ? "جاري الحذف..." : "تأكيد حذف الكل"}
                 </Button>
               </div>
