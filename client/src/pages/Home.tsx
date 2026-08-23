@@ -1,5 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { getAchievementDestination } from "@/lib/achievementNavigation";
 import {
   AlertCircle,
   Award,
@@ -16,7 +17,7 @@ import {
   TrendingUp,
   XCircle,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import DhikrLayout from "@/components/DhikrLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,13 +51,30 @@ function StatCard({
 
 // Same achievement card as Tasks page
 function AchievementCard({ item, isRec }: { item: any; isRec: boolean }) {
+  const [, setLocation] = useLocation();
+  const destination = getAchievementDestination(item);
+
+  const openAchievement = () => setLocation(destination);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openAchievement();
+    }
+  };
+
   return (
     <div className={cn(
       "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer",
       isRec
         ? "bg-gradient-to-br from-blue-50 to-blue-100/60 border border-blue-200"
         : "bg-gradient-to-br from-green-50 to-emerald-100/60 border border-green-200"
-    )}>
+    )}
+      role="link"
+      tabIndex={0}
+      aria-label={`فتح ${isRec ? "التوصية" : "المهمة"}: ${item.title}`}
+      onClick={openAchievement}
+      onKeyDown={handleKeyDown}
+    >
       {/* Decorative circle */}
       <div className={cn("absolute -top-4 -left-4 w-16 h-16 rounded-full opacity-20", isRec ? "bg-blue-400" : "bg-green-400")} />
 
@@ -74,19 +92,9 @@ function AchievementCard({ item, isRec }: { item: any; isRec: boolean }) {
       </div>
 
       {/* Title */}
-      {isRec ? (
-        <Link href={`/recommendations/${item.recommendationId}`}>
-          <a className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
-            {item.title}
-          </a>
-        </Link>
-      ) : (
-        <Link href="/tasks">
-          <a className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
-            {item.title}
-          </a>
-        </Link>
-      )}
+      <p className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
+        {item.title}
+      </p>
 
       {/* Assignee */}
       <div className="flex flex-col gap-0.5 mt-auto">

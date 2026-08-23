@@ -8,15 +8,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
+import { getAchievementDestination, getTaskIdFromLocation } from "@/lib/achievementNavigation";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle, Award, Calendar, CheckCircle2, ChevronDown, ChevronUp,
   Clock, Edit, ExternalLink, FileText, Loader2, Plus, Save,
   Sparkles, Star, Trash2, Upload, User, X, Zap,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 
 const ASSIGNEES = ["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"] as const;
 const STATUSES = ["لم يتم", "جاري التنفيذ", "تم الإنجاز", "ملغاة"] as const;
@@ -37,14 +38,35 @@ const statusMap: Record<string, { cls: string; icon: React.ElementType; label: s
 const MAX_MB = 30;
 
 // ===== ACHIEVEMENT CARD (grid item) =====
-function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void; onEdit?: () => void }) {
+function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit, isFocused = false }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void; onEdit?: () => void; isFocused?: boolean }) {
+  const [, setLocation] = useLocation();
+  const destination = getAchievementDestination(item);
+
+  const openAchievement = () => {
+    setLocation(destination);
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openAchievement();
+    }
+  };
+
   return (
     <div className={cn(
-      "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg group",
+      "relative rounded-2xl p-4 flex flex-col gap-2 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+      isFocused && "ring-2 ring-primary ring-offset-2 shadow-lg",
       isRec
         ? "bg-gradient-to-br from-blue-50 to-blue-100/60 border border-blue-200"
         : "bg-gradient-to-br from-green-50 to-emerald-100/60 border border-green-200"
-    )}>
+    )}
+      id={isRec ? undefined : `task-card-${item.id}`}
+      role="link"
+      tabIndex={0}
+      aria-label={`فتح ${isRec ? "التوصية" : "المهمة"}: ${item.title}`}
+      onClick={openAchievement}
+      onKeyDown={handleKeyDown}
+    >
       {/* Decorative circle */}
       <div className={cn(
         "absolute -top-4 -left-4 w-16 h-16 rounded-full opacity-20",
@@ -71,15 +93,7 @@ function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit }: { i
       </div>
 
       {/* Title */}
-      {isRec ? (
-        <Link href={`/recommendations/${item.recommendationId}`}>
-          <a className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">
-            {item.title}
-          </a>
-        </Link>
-      ) : (
-        <p className="font-semibold text-sm leading-snug line-clamp-2">{item.title}</p>
-      )}
+      <p className="font-semibold text-sm leading-snug line-clamp-2 hover:text-primary transition-colors">{item.title}</p>
 
       {/* Assignee + date */}
       <div className="flex flex-col gap-1 mt-auto">
@@ -478,6 +492,7 @@ function TaskRow({
 // ===== MAIN PAGE =====
 export default function Tasks() {
   const { isAuthenticated } = useAuth();
+  const search = useSearch();
   const utils = trpc.useUtils();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -488,6 +503,7 @@ export default function Tasks() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [focusedTaskId, setFocusedTaskId] = useState<number | null>(null);
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -519,6 +535,35 @@ export default function Tasks() {
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const { data: allItems, isLoading } = trpc.tasks.list.useQuery({});
+
+  useEffect(() => {
+    const taskId = getTaskIdFromLocation(search);
+    const targetTask = taskId
+      ? allItems?.find((item: any) => item.source === "task" && item.id === taskId)
+      : undefined;
+
+    if (!targetTask) {
+      setFocusedTaskId(null);
+      return;
+    }
+
+    setActiveTab("done");
+    setFocusedTaskId(taskId);
+    setEditingRecAchievementId(null);
+    setEditingAchievementId(targetTask.id);
+    setAchieveEditTitle(targetTask.title);
+    setAchieveEditDesc(targetTask.description ?? "");
+    setAchieveEditAssignee(targetTask.assignee);
+    setAchieveEditAssigneeOther(targetTask.assigneeOther ?? "");
+    setAchieveEditStatus(targetTask.status);
+    setAchieveEditDue(targetTask.dueDate ? new Date(targetTask.dueDate).toISOString().split("T")[0] : "");
+    const frame = window.requestAnimationFrame(() => {
+      const details = document.getElementById(`task-details-${taskId}`);
+      details?.scrollIntoView({ behavior: "smooth", block: "center" });
+      details?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [allItems, search]);
 
   const createTask = trpc.tasks.create.useMutation({
     onSuccess: async (result: any) => {
@@ -849,10 +894,10 @@ export default function Tasks() {
 
               {/* Edit form for achievement task */}
               {editingAchievementId && (
-                <Card className="glass border-primary/30 mb-2">
+                <Card id={`task-details-${editingAchievementId}`} tabIndex={-1} className="glass border-primary/30 mb-2 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
-                      <CardTitle className="text-sm">تعديل المهمة</CardTitle>
+                      <CardTitle className="text-sm">تفاصيل المهمة</CardTitle>
                       <button onClick={() => setEditingAchievementId(null)} className="p-1 hover:bg-muted rounded text-muted-foreground"><X size={14} /></button>
                     </div>
                   </CardHeader>
@@ -878,6 +923,7 @@ export default function Tasks() {
                     item={item}
                     isRec={item.source === "recommendation"}
                     isAuthenticated={isAuthenticated}
+                    isFocused={item.source === "task" && item.id === focusedTaskId}
                     onEdit={isAuthenticated ? () => {
                       if (item.source === "task") {
                         setEditingRecAchievementId(null);

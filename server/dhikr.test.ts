@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appRouter } from "./routers";
 import { COOKIE_NAME } from "../shared/const";
+import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/lib/achievementNavigation";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -150,5 +151,21 @@ describe("tasks.create", () => {
       assignee: "عبدالله زاهر الشهري",
       status: "جاري العمل" as any,
     })).rejects.toThrow();
+  });
+});
+
+describe("achievement navigation", () => {
+  it("opens the related recommendation detail page when the achievement is a recommendation", () => {
+    expect(getAchievementDestination({ source: "recommendation", recommendationId: 42 })).toBe("/recommendations/42");
+  });
+
+  it("opens the related task within the completed-tasks view when the achievement is a task", () => {
+    expect(getAchievementDestination({ source: "task", id: 17 })).toBe("/tasks?tab=done&task=17");
+  });
+
+  it("reads only a valid task id from the destination URL", () => {
+    expect(getTaskIdFromLocation("/tasks?tab=done&task=17")).toBe(17);
+    expect(getTaskIdFromLocation("?tab=done&task=17")).toBe(17);
+    expect(getTaskIdFromLocation("/tasks?task=abc")).toBeNull();
   });
 });
