@@ -422,7 +422,9 @@ export async function getTaskById(id: number) {
 export async function createTask(data: InsertTask) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
-  return db.insert(tasks).values(data);
+  const result = await db.insert(tasks).values(data);
+  // mysql2 returns ResultSetHeader at index 0; expose the id consistently to callers.
+  return result[0] as unknown as { insertId: number };
 }
 
 export async function updateTask(id: number, data: Partial<InsertTask>) {

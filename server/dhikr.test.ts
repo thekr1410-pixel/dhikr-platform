@@ -3,6 +3,7 @@ import { appRouter } from "./routers";
 import { COOKIE_NAME } from "../shared/const";
 import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/lib/achievementNavigation";
 import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
+import { shouldCreateDraftForImmediateEvidence, shouldDeleteDraftOnCancel } from "../client/src/lib/newTaskDraft";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -196,5 +197,18 @@ describe("evidence file input", () => {
 
     expect(result.accepted).toEqual([files[0]]);
     expect(result.rejected).toEqual([files[1]]);
+  });
+});
+
+describe("new task drafts", () => {
+  it("cleans up only a real draft task when the new-task form is cancelled", () => {
+    expect(shouldDeleteDraftOnCancel(42)).toBe(true);
+    expect(shouldDeleteDraftOnCancel(null)).toBe(false);
+    expect(shouldDeleteDraftOnCancel(0)).toBe(false);
+  });
+
+  it("creates one draft for the first immediate evidence and reuses it for later evidences", () => {
+    expect(shouldCreateDraftForImmediateEvidence(null)).toBe(true);
+    expect(shouldCreateDraftForImmediateEvidence(42)).toBe(false);
   });
 });
