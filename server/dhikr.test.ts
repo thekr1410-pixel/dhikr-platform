@@ -152,6 +152,13 @@ describe("tasks.create", () => {
       status: "جاري العمل" as any,
     })).rejects.toThrow();
   });
+
+  it("rejects an empty task batch before creating tasks", async () => {
+    const { ctx } = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.tasks.createMany({ tasks: [] })).rejects.toThrow();
+  });
 });
 
 describe("achievement navigation", () => {

@@ -554,6 +554,20 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         return createTask({ ...input, createdBy: ctx.user.id });
       }),
+    createMany: protectedProcedure
+      .input(z.object({
+        tasks: z.array(z.object({
+          title: z.string().min(1),
+          description: z.string().optional(),
+          assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]),
+          assigneeOther: z.string().optional(),
+          status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]),
+          dueDate: z.date().optional(),
+        })).min(1).max(20),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        return Promise.all(input.tasks.map((task) => createTask({ ...task, createdBy: ctx.user.id })));
+      }),
     update: protectedProcedure
       .input(z.object({
         id: z.number(),

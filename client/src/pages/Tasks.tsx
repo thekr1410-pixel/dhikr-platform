@@ -37,6 +37,18 @@ const statusMap: Record<string, { cls: string; icon: React.ElementType; label: s
 
 const MAX_MB = 30;
 
+type NewTaskDraft = {
+  id: string;
+  title: string;
+  description: string;
+  assignee: typeof ASSIGNEES[number];
+  assigneeOther: string;
+  status: typeof STATUSES[number];
+  dueDate: string;
+  files: File[];
+  links: { name: string; url: string }[];
+};
+
 // ===== ACHIEVEMENT CARD (grid item) =====
 function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit, isFocused = false }: { item: any; isRec: boolean; isAuthenticated: boolean; onDelete?: () => void; onEdit?: () => void; isFocused?: boolean }) {
   const [, setLocation] = useLocation();
@@ -549,6 +561,8 @@ export default function Tasks() {
   const [showNewTaskEvidence, setShowNewTaskEvidence] = useState(false);
   const [newTaskEvidenceMode, setNewTaskEvidenceMode] = useState<"file" | "link">("file");
   const newTaskFileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingNewTasks, setPendingNewTasks] = useState<NewTaskDraft[]>([]);
+  const [isSavingTaskBatch, setIsSavingTaskBatch] = useState(false);
 
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -596,36 +610,104 @@ export default function Tasks() {
     return () => window.cancelAnimationFrame(frame);
   }, [allItems, search]);
 
-  const createTask = trpc.tasks.create.useMutation({
-    onSuccess: async (result: any) => {
-      const newId = result?.insertId;
-      // Upload files if any
-      if (newId && newTaskFiles.length > 0) {
-        const formData = new FormData();
-        newTaskFiles.forEach(f => formData.append("files", f));
-        try {
-          await fetch(`/api/upload/task-evidence/${newId}`, { method: "POST", body: formData });
-        } catch {}
-      }
-      // Add links if any
-      if (newId && newTaskLinks.length > 0) {
-        for (const link of newTaskLinks.filter(l => l.name.trim() && l.url.trim())) {
-          try {
-            await fetch("/api/trpc/tasks.createEvidence", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ json: { taskId: newId, type: "رابط", name: link.name, url: link.url } }),
-            });
-          } catch {}
-        }
-      }
-      utils.tasks.list.invalidate();
-      utils.dashboard.stats.invalidate();
-      toast.success("تمت إضافة المهمة");
-      setShowForm(false); setTitle(""); setDesc(""); setAssignee("عبدالله زاهر الشهري"); setAssigneeOther(""); setNewTaskStatus("لم يتم"); setDueDate("");
-      setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false);
-    }
+  const createTasks = trpc.tasks.createMany.useMutation();
+  const createNewTaskEvidence = trpc.tasks.createEvidence.useMutation();
+
+  const resetCurrentNewTask = () => {
+    setTitle("");
+    setDesc("");
+    setAssignee("عبدالله زاهر الشهري");
+    setAssigneeOther("");
+    setNewTaskStatus("لم يتم");
+    setDueDate("");
+    setNewTaskFiles([]);
+    setNewTaskLinks([]);
+    setShowNewTaskEvidence(false);
+    setNewTaskEvidenceMode("file");
+  };
+
+  const currentTaskDraft = (): NewTaskDraft => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    title: title.trim(),
+    description: desc.trim(),
+    assignee,
+    assigneeOther: assigneeOther.trim(),
+    status: newTaskStatus,
+    dueDate,
+    files: newTaskFiles,
+    links: newTaskLinks.filter((link) => link.name.trim() && link.url.trim()),
   });
+
+  const addAnotherTask = () => {
+    if (!title.trim()) {
+      toast.error("يرجى إدخال عنوان المهمة قبل إضافة مهمة أخرى");
+      return;
+    }
+    setPendingNewTasks((tasks) => [...tasks, currentTaskDraft()]);
+    resetCurrentNewTask();
+    toast.success("أُضيفت المهمة إلى قائمة الحفظ");
+  };
+
+  const saveTaskBatch = async () => {
+    const tasksToSave = title.trim() ? [...pendingNewTasks, currentTaskDraft()] : pendingNewTasks;
+    if (tasksToSave.length === 0) {
+      toast.error("أضف مهمة واحدة على الأقل قبل الحفظ");
+      return;
+    }
+
+    setIsSavingTaskBatch(true);
+    try {
+      const results = await createTasks.mutateAsync({
+        tasks: tasksToSave.map((task) => ({
+          title: task.title,
+          description: task.description || undefined,
+          assignee: task.assignee,
+          assigneeOther: task.assigneeOther || undefined,
+          status: task.status,
+          dueDate: task.dueDate ? new Date(task.dueDate) : undefined,
+        })),
+      }) as any[];
+
+      let evidenceFailures = 0;
+      await Promise.all(tasksToSave.map(async (task, index) => {
+        const taskId = results[index]?.insertId;
+        if (!taskId) {
+          if (task.files.length > 0 || task.links.length > 0) evidenceFailures += 1;
+          return;
+        }
+
+        try {
+          if (task.files.length > 0) {
+            const formData = new FormData();
+            task.files.forEach((file) => formData.append("files", file));
+            const response = await fetch(`/api/upload/task-evidence/${taskId}`, { method: "POST", body: formData });
+            if (!response.ok) evidenceFailures += 1;
+          }
+
+          for (const link of task.links) {
+            try {
+              await createNewTaskEvidence.mutateAsync({ taskId, type: "رابط", name: link.name, url: link.url });
+            } catch {
+              evidenceFailures += 1;
+            }
+          }
+        } catch {
+          evidenceFailures += 1;
+        }
+      }));
+
+      await Promise.all([utils.tasks.list.invalidate(), utils.dashboard.stats.invalidate()]);
+      setShowForm(false);
+      setPendingNewTasks([]);
+      resetCurrentNewTask();
+      toast.success(`تمت إضافة ${tasksToSave.length} ${tasksToSave.length === 1 ? "مهمة" : "مهام"}`);
+      if (evidenceFailures > 0) toast.warning("تم حفظ المهام، لكن تعذر حفظ بعض الشواهد. يمكنك إضافتها من تفاصيل المهمة.");
+    } catch {
+      toast.error("تعذر حفظ المهام. يرجى المحاولة مرة أخرى.");
+    } finally {
+      setIsSavingTaskBatch(false);
+    }
+  };
   const updateTask = trpc.tasks.update.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم التحديث"); setEditingId(null); setEditingAchievementId(null); } });
   const deleteTask = trpc.tasks.delete.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); utils.dashboard.stats.invalidate(); toast.success("تم الحذف"); setConfirmDeleteId(null); } });
   const createEvidence = trpc.tasks.createEvidence.useMutation({ onSuccess: () => { utils.tasks.list.invalidate(); toast.success("تمت إضافة الشاهد"); setEvidenceTaskId(null); setEvidenceName(""); setEvidenceUrl(""); } });
@@ -715,6 +797,26 @@ export default function Tasks() {
           <Card className="glass border-primary/30">
             <CardHeader className="pb-2"><CardTitle className="text-sm">إضافة مهمة جديدة</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              {pendingNewTasks.length > 0 && (
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold flex items-center gap-1.5"><CheckCircle2 size={15} className="text-primary" />مهام جاهزة للحفظ ({pendingNewTasks.length})</p>
+                    <span className="text-xs text-muted-foreground">أضف مهمة أخرى أو احفظها كلها دفعة واحدة</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {pendingNewTasks.map((task, index) => (
+                      <div key={task.id} className="flex items-center gap-2 rounded-lg bg-background/80 border border-border/50 px-2.5 py-2 text-xs">
+                        <span className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">{index + 1}</span>
+                        <span className="font-medium flex-1 truncate">{task.title}</span>
+                        <span className="text-muted-foreground hidden sm:inline">{task.assignee === "أخرى" ? task.assigneeOther : task.assignee}</span>
+                        <button type="button" onClick={() => setPendingNewTasks((tasks) => tasks.filter((entry) => entry.id !== task.id))} className="p-1 rounded hover:bg-destructive/10 text-destructive" aria-label={`حذف ${task.title}`}>
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان المهمة *" />
               <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="وصف المهمة" rows={2} className="resize-none text-sm" />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -815,9 +917,12 @@ export default function Tasks() {
               </div>
 
               <div className="flex gap-2 justify-end">
-                <Button variant="outline" size="sm" onClick={() => { setShowForm(false); setNewTaskStatus("لم يتم"); setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false); }}>إلغاء</Button>
-                <Button size="sm" onClick={() => { if (!title.trim()) { toast.error("يرجى إدخال عنوان المهمة"); return; } createTask.mutate({ title, description: desc || undefined, assignee, assigneeOther: assigneeOther || undefined, status: newTaskStatus, dueDate: dueDate ? new Date(dueDate) : undefined }); }} disabled={createTask.isPending} className="gap-1">
-                  <Save size={13} />{createTask.isPending ? "جاري الحفظ..." : "حفظ"}
+                <Button variant="outline" size="sm" onClick={() => { setShowForm(false); setPendingNewTasks([]); resetCurrentNewTask(); }} disabled={isSavingTaskBatch}>إلغاء</Button>
+                <Button variant="secondary" size="sm" onClick={addAnotherTask} disabled={isSavingTaskBatch} className="gap-1">
+                  <Plus size={13} />إضافة مهمة أخرى
+                </Button>
+                <Button size="sm" onClick={saveTaskBatch} disabled={isSavingTaskBatch} className="gap-1">
+                  <Save size={13} />{isSavingTaskBatch ? "جاري الحفظ..." : `حفظ${pendingNewTasks.length > 0 ? ` الكل (${pendingNewTasks.length + (title.trim() ? 1 : 0)})` : ""}`}
                 </Button>
               </div>
             </CardContent>
