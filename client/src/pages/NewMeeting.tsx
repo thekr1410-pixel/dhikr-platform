@@ -12,10 +12,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
+import { RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 
 interface AttendeeRow { memberName: string; status: "حاضر" | "معتذر" | "غائب"; }
 interface TopicRow { title: string; description: string; editMode?: boolean; }
-interface RecRow { title: string; description: string; assignee: string; dueDate: string; editMode?: boolean; }
+interface RecRow { title: string; description: string; assignee: string; assigneeIsOther?: boolean; dueDate: string; editMode?: boolean; }
 interface IdeaRow { title: string; description: string; }
 
 export default function NewMeeting() {
@@ -215,7 +216,7 @@ export default function NewMeeting() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2"><FileText size={16} className="text-primary" />التوصيات</CardTitle>
-              <Button size="sm" variant="outline" onClick={() => setRecommendations([...recommendations, { title: "", description: "", assignee: "", dueDate: "" }])}><Plus size={14} className="ml-1" />إضافة توصية</Button>
+              <Button size="sm" variant="outline" onClick={() => setRecommendations([...recommendations, { title: "", description: "", assignee: "", assigneeIsOther: false, dueDate: "" }])}><Plus size={14} className="ml-1" />إضافة توصية</Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -229,7 +230,22 @@ export default function NewMeeting() {
                 <Input value={rec.title} onChange={(e) => { const u = [...recommendations]; u[idx].title = e.target.value; setRecommendations(u); }} placeholder="عنوان التوصية *" />
                 <Textarea value={rec.description} onChange={(e) => { const u = [...recommendations]; u[idx].description = e.target.value; setRecommendations(u); }} placeholder="وصف مختصر" rows={2} className="resize-none text-sm" />
                 <div className="grid grid-cols-2 gap-2">
-                  <Input value={rec.assignee} onChange={(e) => { const u = [...recommendations]; u[idx].assignee = e.target.value; setRecommendations(u); }} placeholder="المسؤول عن التنفيذ" />
+                  <div className="space-y-1.5">
+                    <Select value={rec.assigneeIsOther ? "__other__" : rec.assignee || "__none__"} onValueChange={(value) => {
+                      const updated = [...recommendations];
+                      updated[idx].assigneeIsOther = value === "__other__";
+                      updated[idx].assignee = value === "__none__" || value === "__other__" ? "" : value;
+                      setRecommendations(updated);
+                    }}>
+                      <SelectTrigger><SelectValue placeholder="المسؤول عن التنفيذ" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">— بدون مسؤول</SelectItem>
+                        {RECOMMENDATION_ASSIGNEES.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                        <SelectItem value="__other__">أخرى (كتابة اسم)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {rec.assigneeIsOther && <Input value={rec.assignee} onChange={(e) => { const updated = [...recommendations]; updated[idx].assignee = e.target.value; setRecommendations(updated); }} placeholder="اكتب اسم المسؤول" />}
+                  </div>
                   <Input type="date" value={rec.dueDate} onChange={(e) => { const u = [...recommendations]; u[idx].dueDate = e.target.value; setRecommendations(u); }} />
                 </div>
               </div>

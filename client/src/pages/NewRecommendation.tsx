@@ -12,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
+import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 
 export default function NewRecommendation() {
   const { isAuthenticated } = useAuth();
@@ -22,7 +23,7 @@ export default function NewRecommendation() {
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
   const [assigneeOther, setAssigneeOther] = useState("");
-  const REC_ASSIGNEES = ["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"] as const;
+  const [assigneeIsOther, setAssigneeIsOther] = useState(false);
   const [dueDate, setDueDate] = useState("");
 
   const { data: similar } = trpc.recommendations.checkSimilar.useQuery(
@@ -57,7 +58,7 @@ export default function NewRecommendation() {
     createRec.mutate({
       title,
       description: description || undefined,
-      assignee: assignee || undefined,
+      assignee: assigneeIsOther ? assigneeOther.trim() || undefined : assignee || undefined,
       dueDate: dueDate || undefined,
     });
   };
@@ -129,36 +130,27 @@ export default function NewRecommendation() {
                 <Label>المسؤول عن التنفيذ</Label>
                 <div className="mt-1 space-y-1">
                   <Select
-                    value={REC_ASSIGNEES.includes(assignee as any) ? assignee : (assignee === "" ? "__none__" : "__other__")}
+                    value={assigneeIsOther ? "__other__" : (isRecommendationAssignee(assignee) ? assignee : "__none__")}
                     onValueChange={(v) => {
-                      if (v === "__none__") { setAssignee(""); setAssigneeOther(""); }
-                      else if (v === "__other__") { setAssignee(""); }
-                      else { setAssignee(v); setAssigneeOther(""); }
+                      if (v === "__none__") { setAssignee(""); setAssigneeOther(""); setAssigneeIsOther(false); }
+                      else if (v === "__other__") { setAssignee(""); setAssigneeOther(""); setAssigneeIsOther(true); }
+                      else { setAssignee(v); setAssigneeOther(""); setAssigneeIsOther(false); }
                     }}
                   >
                     <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">— بدون مسؤول</SelectItem>
-                      <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
-                      <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                      {RECOMMENDATION_ASSIGNEES.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                       <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>
                     </SelectContent>
                   </Select>
-                  {!REC_ASSIGNEES.includes(assignee as any) && assignee !== "" && (
+                  {assigneeIsOther && (
                     <Input
-                      value={assignee}
-                      onChange={(e) => setAssignee(e.target.value)}
+                      value={assigneeOther}
+                      onChange={(e) => setAssigneeOther(e.target.value)}
                       placeholder="اكتب اسم المسؤول"
                       className="text-sm"
                       autoFocus
-                    />
-                  )}
-                  {!REC_ASSIGNEES.includes(assignee as any) && assignee === "" && (
-                    <Input
-                      value={assigneeOther}
-                      onChange={(e) => { setAssigneeOther(e.target.value); setAssignee(e.target.value); }}
-                      placeholder="اكتب اسم المسؤول"
-                      className="text-sm"
                     />
                   )}
                 </div>

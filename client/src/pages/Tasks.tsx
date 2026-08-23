@@ -11,6 +11,7 @@ import { EvidenceDropzone } from "@/components/EvidenceDropzone";
 import { trpc } from "@/lib/trpc";
 import { getAchievementDestination, getTaskIdFromLocation } from "@/lib/achievementNavigation";
 import { isDeleteAllConfirmed } from "@/lib/deletionConfirmation";
+import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle, Award, Calendar, CheckCircle2, ChevronDown, ChevronUp,
@@ -729,6 +730,7 @@ export default function Tasks() {
   const [editingRecAchievementId, setEditingRecAchievementId] = useState<number | null>(null);
   const [recAchieveTitle, setRecAchieveTitle] = useState("");
   const [recAchieveAssignee, setRecAchieveAssignee] = useState("");
+  const [recAchieveAssigneeIsOther, setRecAchieveAssigneeIsOther] = useState(false);
   const [recAchieveDue, setRecAchieveDue] = useState("");
   const [recAchieveStatus, setRecAchieveStatus] = useState("منجزة");
   const updateRec = trpc.recommendations.update.useMutation({
@@ -991,18 +993,21 @@ export default function Tasks() {
                       <div>
                         <Label className="text-xs">المسؤول</Label>
                         <Select
-                          value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(recAchieveAssignee) ? recAchieveAssignee : (recAchieveAssignee === "" ? "__none__" : "__other__")}
-                          onValueChange={(v) => { if (v === "__none__") setRecAchieveAssignee(""); else if (v === "__other__") setRecAchieveAssignee(""); else setRecAchieveAssignee(v); }}
+                          value={recAchieveAssigneeIsOther ? "__other__" : (isRecommendationAssignee(recAchieveAssignee) ? recAchieveAssignee : "__none__")}
+                          onValueChange={(v) => {
+                            if (v === "__none__") { setRecAchieveAssignee(""); setRecAchieveAssigneeIsOther(false); }
+                            else if (v === "__other__") { setRecAchieveAssignee(""); setRecAchieveAssigneeIsOther(true); }
+                            else { setRecAchieveAssignee(v); setRecAchieveAssigneeIsOther(false); }
+                          }}
                         >
                           <SelectTrigger className="mt-1 text-sm"><SelectValue placeholder="اختر..." /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="__none__">— بدون مسؤول</SelectItem>
-                            <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
-                            <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                            {RECOMMENDATION_ASSIGNEES.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                             <SelectItem value="__other__">✏️ أخرى</SelectItem>
                           </SelectContent>
                         </Select>
-                        {!["عبدالله ناصر الشهري", "عبدالله زاهر الشهري", ""].includes(recAchieveAssignee) && (
+                        {recAchieveAssigneeIsOther && (
                           <Input value={recAchieveAssignee} onChange={(e) => setRecAchieveAssignee(e.target.value)} placeholder="اكتب الاسم" className="mt-1 text-sm" autoFocus />
                         )}
                       </div>
@@ -1084,6 +1089,7 @@ export default function Tasks() {
                         setEditingRecAchievementId(item.recommendationId);
                         setRecAchieveTitle(item.title);
                         setRecAchieveAssignee(item.assignee ?? "");
+                        setRecAchieveAssigneeIsOther(Boolean(item.assignee) && !isRecommendationAssignee(item.assignee ?? ""));
                         setRecAchieveStatus(item.status ?? "منجزة");
                         setRecAchieveDue(item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "");
                       }

@@ -37,6 +37,7 @@ import { useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { playCelebrationSound, playWarningSound } from "@/lib/celebrationSound";
+import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 import { Link, useParams } from "wouter";
 
 const JOURNEY_STEPS = [
@@ -210,6 +211,7 @@ export default function RecommendationDetail() {
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editAssignee, setEditAssignee] = useState("");
+  const [editAssigneeIsOther, setEditAssigneeIsOther] = useState(false);
   const [editDue, setEditDue] = useState("");
   const [editStatus, setEditStatus] = useState<typeof ALL_STATUSES[number]>("لم يبدأ");
   const [editWaitingReason, setEditWaitingReason] = useState<typeof WAITING_REASONS[number] | "">("");
@@ -281,6 +283,7 @@ export default function RecommendationDetail() {
     setEditTitle(rec.title);
     setEditDesc(rec.description ?? "");
     setEditAssignee(rec.assignee ?? "");
+    setEditAssigneeIsOther(Boolean(rec.assignee) && !isRecommendationAssignee(rec.assignee ?? ""));
     setEditDue(rec.dueDate ? new Date(rec.dueDate).toISOString().split("T")[0] : "");
     setEditStatus(rec.status as any);
     setEditWaitingReason((rec.waitingReason as any) ?? "");
@@ -503,22 +506,21 @@ export default function RecommendationDetail() {
                     <Label>المسؤول</Label>
                     <div className="mt-1 space-y-1">
                       <Select
-                        value={["عبدالله ناصر الشهري", "عبدالله زاهر الشهري"].includes(editAssignee) ? editAssignee : (editAssignee === "" ? "__none__" : "__other__")}
+                        value={editAssigneeIsOther ? "__other__" : (isRecommendationAssignee(editAssignee) ? editAssignee : "__none__")}
                         onValueChange={(v) => {
-                          if (v === "__none__") setEditAssignee("");
-                          else if (v === "__other__") setEditAssignee("");
-                          else setEditAssignee(v);
+                          if (v === "__none__") { setEditAssignee(""); setEditAssigneeIsOther(false); }
+                          else if (v === "__other__") { setEditAssignee(""); setEditAssigneeIsOther(true); }
+                          else { setEditAssignee(v); setEditAssigneeIsOther(false); }
                         }}
                       >
                         <SelectTrigger className="text-sm"><SelectValue placeholder="اختر المسؤول..." /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__none__">— بدون مسؤول</SelectItem>
-                          <SelectItem value="عبدالله ناصر الشهري">عبدالله ناصر الشهري</SelectItem>
-                          <SelectItem value="عبدالله زاهر الشهري">عبدالله زاهر الشهري</SelectItem>
+                          {RECOMMENDATION_ASSIGNEES.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                           <SelectItem value="__other__">✏️ أخرى (كتابة اسم)</SelectItem>
                         </SelectContent>
                       </Select>
-                      {!["عبدالله ناصر الشهري", "عبدالله زاهر الشهري", ""].includes(editAssignee) && (
+                      {editAssigneeIsOther && (
                         <Input
                           value={editAssignee}
                           onChange={(e) => setEditAssignee(e.target.value)}

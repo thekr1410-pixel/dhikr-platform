@@ -5,6 +5,7 @@ import { getAchievementDestination, getTaskIdFromLocation } from "../client/src/
 import { partitionEvidenceFiles } from "../client/src/lib/evidenceFileInput";
 import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
+import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -215,5 +216,13 @@ describe("uploaded evidence type", () => {
     expect(getUploadedEvidenceType("video/mp4", "إنجاز.mp4")).toBe("فيديو");
     expect(getUploadedEvidenceType("application/octet-stream", "meeting.webm")).toBe("فيديو");
     expect(getUploadedEvidenceType("image/png", "proof.png")).toBe("صورة");
+  });
+});
+
+describe("recommendation assignee options", () => {
+  it("uses the requested assignees and keeps custom names outside the preset list", () => {
+    expect(RECOMMENDATION_ASSIGNEES).toEqual(["عبدالله ناصر الشهري", "عبدالله علي الشهري"]);
+    expect(isRecommendationAssignee("عبدالله علي الشهري")).toBe(true);
+    expect(isRecommendationAssignee("اسم مخصص")).toBe(false);
   });
 });
