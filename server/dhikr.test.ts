@@ -114,6 +114,16 @@ describe("recommendations.checkSimilar", () => {
   });
 });
 
+describe("recommendations.list", () => {
+  it("includes an evidence array for each recommendation", async () => {
+    const { ctx } = createPublicContext();
+    const caller = appRouter.createCaller(ctx);
+    const recommendations = await caller.recommendations.list({});
+
+    expect(recommendations.every((recommendation) => Array.isArray(recommendation.evidences))).toBe(true);
+  });
+});
+
 describe("meetings.list", () => {
   it("returns array of meetings", async () => {
     const { ctx } = createPublicContext();

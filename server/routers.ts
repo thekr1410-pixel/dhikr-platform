@@ -282,7 +282,11 @@ export const appRouter = router({
           .optional()
       )
       .query(async ({ input }) => {
-        return getRecommendations(input);
+        const recommendations = await getRecommendations(input);
+        return Promise.all(recommendations.map(async (recommendation) => ({
+          ...recommendation,
+          evidences: await getEvidencesByRecommendation(recommendation.id),
+        })));
       }),
     byId: publicProcedure
       .input(z.object({ id: z.number() }))
