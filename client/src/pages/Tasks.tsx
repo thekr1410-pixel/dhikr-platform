@@ -20,6 +20,12 @@ import { Link } from "wouter";
 
 const ASSIGNEES = ["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"] as const;
 const STATUSES = ["لم يتم", "جاري التنفيذ", "تم الإنجاز", "ملغاة"] as const;
+const NEW_TASK_STATUS_OPTIONS = [
+  { value: "لم يتم", label: "لم يتم" },
+  { value: "جاري التنفيذ", label: "جاري العمل" },
+  { value: "تم الإنجاز", label: "تم الإنجاز" },
+  { value: "ملغاة", label: "ملغاة" },
+] as const;
 
 const statusMap: Record<string, { cls: string; icon: React.ElementType; label: string }> = {
   "لم يتم":       { cls: "bg-yellow-100 text-yellow-700",  icon: FileText,     label: "لم يتم" },
@@ -487,6 +493,7 @@ export default function Tasks() {
   const [desc, setDesc] = useState("");
   const [assignee, setAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
   const [assigneeOther, setAssigneeOther] = useState("");
+  const [newTaskStatus, setNewTaskStatus] = useState<typeof STATUSES[number]>("لم يتم");
   const [dueDate, setDueDate] = useState("");
 
   // New task evidence state
@@ -539,7 +546,7 @@ export default function Tasks() {
       utils.tasks.list.invalidate();
       utils.dashboard.stats.invalidate();
       toast.success("تمت إضافة المهمة");
-      setShowForm(false); setTitle(""); setDesc(""); setAssignee("عبدالله زاهر الشهري"); setAssigneeOther(""); setDueDate("");
+      setShowForm(false); setTitle(""); setDesc(""); setAssignee("عبدالله زاهر الشهري"); setAssigneeOther(""); setNewTaskStatus("لم يتم"); setDueDate("");
       setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false);
     }
   });
@@ -634,7 +641,7 @@ export default function Tasks() {
             <CardContent className="space-y-3">
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان المهمة *" />
               <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="وصف المهمة" rows={2} className="resize-none text-sm" />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <Label className="text-xs">المنفذ</Label>
                   <Select value={assignee} onValueChange={(v) => setAssignee(v as any)}>
@@ -642,6 +649,17 @@ export default function Tasks() {
                     <SelectContent>{ASSIGNEES.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
                   </Select>
                   {assignee === "أخرى" && <Input value={assigneeOther} onChange={(e) => setAssigneeOther(e.target.value)} placeholder="اسم المنفذ" className="mt-1" />}
+                </div>
+                <div>
+                  <Label className="text-xs">الحالة</Label>
+                  <Select value={newTaskStatus} onValueChange={(v) => setNewTaskStatus(v as typeof STATUSES[number])}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
+                    <SelectContent>
+                      {NEW_TASK_STATUS_OPTIONS.map((status) => (
+                        <SelectItem key={status.value} value={status.value}>{status.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label className="text-xs">تاريخ التسليم</Label>
@@ -721,8 +739,8 @@ export default function Tasks() {
               </div>
 
               <div className="flex gap-2 justify-end">
-                <Button variant="outline" size="sm" onClick={() => { setShowForm(false); setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false); }}>إلغاء</Button>
-                <Button size="sm" onClick={() => { if (!title.trim()) { toast.error("يرجى إدخال عنوان المهمة"); return; } createTask.mutate({ title, description: desc || undefined, assignee, assigneeOther: assigneeOther || undefined, dueDate: dueDate ? new Date(dueDate) : undefined }); }} disabled={createTask.isPending} className="gap-1">
+                <Button variant="outline" size="sm" onClick={() => { setShowForm(false); setNewTaskStatus("لم يتم"); setNewTaskFiles([]); setNewTaskLinks([]); setShowNewTaskEvidence(false); }}>إلغاء</Button>
+                <Button size="sm" onClick={() => { if (!title.trim()) { toast.error("يرجى إدخال عنوان المهمة"); return; } createTask.mutate({ title, description: desc || undefined, assignee, assigneeOther: assigneeOther || undefined, status: newTaskStatus, dueDate: dueDate ? new Date(dueDate) : undefined }); }} disabled={createTask.isPending} className="gap-1">
                   <Save size={13} />{createTask.isPending ? "جاري الحفظ..." : "حفظ"}
                 </Button>
               </div>

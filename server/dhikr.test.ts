@@ -139,3 +139,16 @@ describe("members.list", () => {
     expect(Array.isArray(members)).toBe(true);
   });
 });
+
+describe("tasks.create", () => {
+  it("rejects a status outside the task-status options before saving", async () => {
+    const { ctx } = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.tasks.create({
+      title: "مهمة تحقق",
+      assignee: "عبدالله زاهر الشهري",
+      status: "جاري العمل" as any,
+    })).rejects.toThrow();
+  });
+});

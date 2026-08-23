@@ -547,6 +547,7 @@ export const appRouter = router({
         description: z.string().optional(),
         assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]),
         assigneeOther: z.string().optional(),
+        status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]).optional(),
         dueDate: z.date().optional(),
         recommendationId: z.number().optional(),
       }))
