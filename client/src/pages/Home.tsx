@@ -178,22 +178,6 @@ export default function Home() {
                 </p>
               </div>
 
-              {/* Motivational Quote — compact strip */}
-              <div
-                className="relative overflow-hidden rounded-xl px-5 py-3 flex items-center gap-4"
-                style={{ background: "linear-gradient(135deg, #0f503c 0%, #1a7a5e 100%)" }}
-              >
-                <div className="text-3xl font-black text-white/20 leading-none select-none shrink-0">“</div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-white font-bold text-sm leading-snug">
-                    الاعتماد على الذاكرة في محيط العمل رهان خاسر..
-                  </p>
-                  <p className="text-white/65 text-xs mt-1 leading-relaxed line-clamp-2">
-                    اجعل لك سجلًا خاصًا تدوّن فيه كل مشكلة حللتها، أو تكلفة اختصرتها، أو مشروعًا ساهمت في نموّه، ليكون دليلك القاطع على حجم أثرك الحقيقي.
-                  </p>
-                </div>
-                <Sparkles size={16} className="text-white/30 shrink-0" />
-              </div>
             </div>
           )}
         </section>
