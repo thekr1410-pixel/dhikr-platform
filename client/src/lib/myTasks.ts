@@ -28,6 +28,8 @@ export type MyWorkGroups = {
   unscheduled: MyWorkItem[];
 };
 
+export type MyWorkFilter = "in-progress" | "completed" | "overdue";
+
 export function normalizeAssigneeName(value?: string | null) {
   if (!value) return "";
   return LEGACY_ASSIGNEE_NAMES[value] ?? value;
@@ -46,14 +48,22 @@ function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-export function groupMyWork(items: MyWorkItem[], assignee: string, referenceDate = new Date()): MyWorkGroups {
+export function matchesMyWorkFilter(item: MyWorkItem, filter: MyWorkFilter, referenceDate = new Date()) {
+  const isCompleted = ["تم الإنجاز", "منجزة"].includes(item.status);
+  if (filter === "completed") return isCompleted;
+  if (filter === "in-progress") return item.status === "جاري التنفيذ";
+  if (isCompleted || item.status === "ملغاة" || !item.dueDate) return false;
+  return startOfDay(new Date(item.dueDate)).getTime() < startOfDay(referenceDate).getTime();
+}
+
+export function groupMyWork(items: MyWorkItem[], assignee: string, referenceDate = new Date(), filter: MyWorkFilter = "in-progress"): MyWorkGroups {
   const today = startOfDay(referenceDate).getTime();
   const tomorrow = today + 24 * 60 * 60 * 1000;
   const result: MyWorkGroups = { overdue: [], today: [], upcoming: [], unscheduled: [] };
 
   items
     .filter((item) => getMyWorkAssignee(item) === assignee)
-    .filter((item) => !["تم الإنجاز", "منجزة", "ملغاة"].includes(item.status))
+    .filter((item) => matchesMyWorkFilter(item, filter, referenceDate))
     .forEach((item) => {
       if (!item.dueDate) {
         result.unscheduled.push(item);

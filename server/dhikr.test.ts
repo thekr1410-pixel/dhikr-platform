@@ -7,7 +7,7 @@ import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
-import { getMyWorkDestination, groupMyWork, normalizeAssigneeName } from "../client/src/lib/myTasks";
+import { getMyWorkDestination, groupMyWork, matchesMyWorkFilter, normalizeAssigneeName } from "../client/src/lib/myTasks";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -246,8 +246,8 @@ describe("my tasks work grouping", () => {
   it("normalizes prior names and groups a person’s active work by due date", () => {
     const groups = groupMyWork([
       { id: 1, title: "متأخرة", assignee: "عبدالله ناصر الشهري", status: "جاري التنفيذ", dueDate: "2026-08-23", source: "task" },
-      { id: 2, title: "اليوم", assignee: "عبدالله ناصر", status: "لم يتم", dueDate: "2026-08-24", source: "task" },
-      { id: 3, title: "قادمة", assignee: "أخرى", assigneeOther: "عبدالله ناصر", status: "لم يبدأ", dueDate: "2026-08-26", source: "recommendation", recommendationId: 33 },
+      { id: 2, title: "اليوم", assignee: "عبدالله ناصر", status: "جاري التنفيذ", dueDate: "2026-08-24", source: "task" },
+      { id: 3, title: "قادمة", assignee: "أخرى", assigneeOther: "عبدالله ناصر", status: "جاري التنفيذ", dueDate: "2026-08-26", source: "recommendation", recommendationId: 33 },
       { id: 4, title: "منجزة", assignee: "عبدالله ناصر", status: "تم الإنجاز", dueDate: "2026-08-24", source: "task" },
     ], "عبدالله ناصر", new Date("2026-08-24T12:00:00"));
 
@@ -256,5 +256,17 @@ describe("my tasks work grouping", () => {
     expect(groups.today.map((item) => item.id)).toEqual([2]);
     expect(groups.upcoming.map((item) => item.id)).toEqual([3]);
     expect(getMyWorkDestination(groups.upcoming[0]!)).toBe("/recommendations/33");
+  });
+
+  it("filters work into in-progress, overdue, and completed statuses", () => {
+    const now = new Date("2026-08-24T12:00:00");
+    const overdue = { id: 8, title: "متأخرة", assignee: "عبدالله زاهر", status: "جاري التنفيذ", dueDate: "2026-08-20", source: "task" as const };
+    const active = { id: 9, title: "قيد التنفيذ", assignee: "عبدالله زاهر", status: "جاري التنفيذ", dueDate: "2026-08-26", source: "task" as const };
+    const completed = { id: 10, title: "مكتملة", assignee: "عبدالله زاهر", status: "تم الإنجاز", dueDate: "2026-08-22", source: "task" as const };
+
+    expect(matchesMyWorkFilter(active, "in-progress", now)).toBe(true);
+    expect(matchesMyWorkFilter(overdue, "overdue", now)).toBe(true);
+    expect(matchesMyWorkFilter(completed, "completed", now)).toBe(true);
+    expect(groupMyWork([overdue, active, completed], "عبدالله زاهر", now, "completed").overdue).toEqual([completed]);
   });
 });
