@@ -6,7 +6,33 @@ import NewMeeting from "./NewMeeting";
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toastWarning: vi.fn(),
+  oscillatorStart: vi.fn(),
 }));
+
+const originalAudioContext = window.AudioContext;
+
+class MockAudioContext {
+  state: AudioContextState = "running";
+  currentTime = 0;
+  destination = {} as AudioDestinationNode;
+  resume = vi.fn(async () => undefined);
+  close = vi.fn(async () => undefined);
+  createGain = () => ({
+    connect: vi.fn(),
+    gain: {
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
+  });
+  createOscillator = () => ({
+    type: "sine" as OscillatorType,
+    frequency: { setValueAtTime: vi.fn() },
+    connect: vi.fn(),
+    start: mocks.oscillatorStart,
+    stop: vi.fn(),
+  });
+}
 
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({ isAuthenticated: true }),
@@ -50,15 +76,20 @@ describe("NewMeeting meeting tools", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mocks.toastWarning.mockClear();
+    mocks.oscillatorStart.mockClear();
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: MockAudioContext });
   });
 
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: originalAudioContext });
   });
 
   it("runs the timer, signals a time overrun, tracks completed topics, and mirrors notes live", async () => {
     render(<NewMeeting />);
+
+    expect(screen.getByRole("switch", { name: "التنبيه الصوتي: مفعّل" })).toBeTruthy();
 
     const firstTopic = screen.getByPlaceholderText("عنوان المحور");
     fireEvent.change(firstTopic, { target: { value: "مناقشة التقرير الشهري" } });
@@ -74,6 +105,7 @@ describe("NewMeeting meeting tools", () => {
 
     expect(screen.getByText(/تجاوز المحور الوقت المحدد/)).toBeTruthy();
     expect(mocks.toastWarning).toHaveBeenCalledWith("انتهى الوقت المحدد لـ مناقشة التقرير الشهري");
+    expect(mocks.oscillatorStart).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole("button", { name: "إنهاء المحور" }));
     expect(screen.getByText("تم إنجاز 1 من 2 محاور مسجلة")).toBeTruthy();
@@ -86,5 +118,22 @@ describe("NewMeeting meeting tools", () => {
     fireEvent.click(screen.getByRole("button", { name: /إضافة فكرة/ }));
     fireEvent.change(screen.getByPlaceholderText("عنوان الفكرة *"), { target: { value: "ورشة لتوثيق الإنجازات" } });
     expect(screen.getByText("ورشة لتوثيق الإنجازات")).toBeTruthy();
+  });
+
+  it("does not play the timer sound when the optional sound alert is disabled", async () => {
+    render(<NewMeeting />);
+
+    fireEvent.click(screen.getByRole("switch", { name: "التنبيه الصوتي: مفعّل" }));
+    expect(screen.getByRole("switch", { name: "التنبيه الصوتي: متوقف" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "اختبار الصوت" })).toHaveProperty("disabled", true);
+
+    fireEvent.change(screen.getByPlaceholderText("عنوان المحور"), { target: { value: "مراجعة الأعمال" } });
+    fireEvent.click(screen.getByRole("button", { name: "بدء" }));
+    await act(async () => {
+      vi.advanceTimersByTime(10 * 60 * 1000);
+    });
+
+    expect(screen.getByText(/تجاوز المحور الوقت المحدد/)).toBeTruthy();
+    expect(mocks.oscillatorStart).not.toHaveBeenCalled();
   });
 });

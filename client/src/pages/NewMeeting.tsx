@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { BellRing, BookOpen, Calendar, CheckCircle2, ClipboardList, Clock3, Edit, FileText, Lightbulb, ListChecks, Pause, Play, Plus, RotateCcw, Save, TimerReset, Trash2, Users, X } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import { BellRing, BookOpen, Calendar, CheckCircle2, ClipboardList, Clock3, Edit, FileText, Lightbulb, ListChecks, Pause, Play, Plus, RotateCcw, Save, TimerReset, Trash2, Users, Volume2, VolumeX, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { getLoginUrl } from "@/const";
@@ -40,6 +40,8 @@ export default function NewMeeting() {
   const [remainingSeconds, setRemainingSeconds] = useState(10 * 60);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [hasTimerExceeded, setHasTimerExceeded] = useState(false);
+  const [isSoundAlertEnabled, setIsSoundAlertEnabled] = useState(true);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const { data: membersList } = trpc.members.list.useQuery();
   const createMeeting = trpc.meetings.create.useMutation();
@@ -49,6 +51,40 @@ export default function NewMeeting() {
   const createIdea = trpc.ideas.create.useMutation();
 
   const activeTopicTitle = topics[activeTopicIndex]?.title.trim() || `المحور ${activeTopicIndex + 1}`;
+
+  const prepareTimerAudio = () => {
+    if (typeof window === "undefined") return null;
+    const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+
+    const audioContext = audioContextRef.current ?? new AudioContextConstructor();
+    audioContextRef.current = audioContext;
+    if (audioContext.state === "suspended") void audioContext.resume();
+    return audioContext;
+  };
+
+  const playTimerAlert = () => {
+    const audioContext = prepareTimerAudio();
+    if (!audioContext) return;
+
+    const masterGain = audioContext.createGain();
+    masterGain.connect(audioContext.destination);
+    masterGain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0.16, audioContext.currentTime + 0.02);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.58);
+
+    [
+      { frequency: 880, start: 0, duration: 0.18 },
+      { frequency: 1047, start: 0.25, duration: 0.3 },
+    ].forEach(({ frequency, start, duration }) => {
+      const oscillator = audioContext.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime + start);
+      oscillator.connect(masterGain);
+      oscillator.start(audioContext.currentTime + start);
+      oscillator.stop(audioContext.currentTime + start + duration);
+    });
+  };
 
   useEffect(() => {
     if (!isTimerRunning) return;
@@ -62,8 +98,13 @@ export default function NewMeeting() {
     if (remainingSeconds !== 0 || !isTimerRunning) return;
     setIsTimerRunning(false);
     setHasTimerExceeded(true);
+    if (isSoundAlertEnabled) playTimerAlert();
     toast.warning(`انتهى الوقت المحدد لـ ${activeTopicTitle}`);
-  }, [activeTopicTitle, isTimerRunning, remainingSeconds]);
+  }, [activeTopicTitle, isSoundAlertEnabled, isTimerRunning, remainingSeconds]);
+
+  useEffect(() => () => {
+    if (audioContextRef.current?.state !== "closed") void audioContextRef.current?.close();
+  }, []);
 
   const configuredTopics = useMemo(() => topics.filter((topic) => topic.title.trim()), [topics]);
   const completedTopics = useMemo(() => configuredTopics.filter((topic) => topic.isCompleted).length, [configuredTopics]);
@@ -138,10 +179,12 @@ export default function NewMeeting() {
     if (remainingSeconds === 0) {
       setRemainingSeconds(topicDurationMinutes * 60);
       setHasTimerExceeded(false);
+      if (isSoundAlertEnabled) prepareTimerAudio();
       setIsTimerRunning(true);
       return;
     }
 
+    if (!isTimerRunning && isSoundAlertEnabled) prepareTimerAudio();
     setIsTimerRunning((current) => !current);
   };
 
@@ -402,6 +445,13 @@ export default function NewMeeting() {
                 {formatMeetingCountdown(remainingSeconds)}
               </div>
               {hasTimerExceeded && <div className="flex items-start gap-2 rounded-xl bg-red-100 px-3 py-2 text-xs leading-5 text-red-700"><BellRing size={15} className="mt-0.5 shrink-0" />تجاوز المحور الوقت المحدد. أضف دقيقة أو انتقل للمحور التالي.</div>}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" role="switch" aria-checked={isSoundAlertEnabled} aria-label={`التنبيه الصوتي: ${isSoundAlertEnabled ? "مفعّل" : "متوقف"}`} onClick={() => setIsSoundAlertEnabled((current) => !current)} className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${isSoundAlertEnabled ? "border-teal-300 bg-teal-50 text-teal-800" : "border-border bg-muted/50 text-muted-foreground"}`}>
+                  {isSoundAlertEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  {isSoundAlertEnabled ? "الصوت مفعّل" : "الصوت متوقف"}
+                </button>
+                <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={playTimerAlert} disabled={!isSoundAlertEnabled}><Volume2 size={14} />اختبار الصوت</Button>
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <Button size="sm" variant="outline" onClick={addMinute}>+1 د</Button>
                 <Button size="sm" onClick={toggleTimer} className="gap-1">{isTimerRunning ? <Pause size={14} /> : <Play size={14} />}{isTimerRunning ? "إيقاف" : "بدء"}</Button>
