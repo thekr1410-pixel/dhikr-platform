@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import Home from "./Home";
 
@@ -22,8 +22,8 @@ vi.mock("@/lib/trpc", () => ({
             totalRecommendations: 5,
             doneRecommendations: 2,
             inProgressRecommendations: 0,
-            inProgressTasks: 10,
-            totalInProgress: 10,
+            inProgressTasks: 5,
+            totalInProgress: 5,
             lateRecommendations: 0,
             cancelledRecommendations: 0,
             waitingRecommendations: 0,
@@ -49,7 +49,7 @@ describe("Home dashboard counters", () => {
     render(<Home />);
 
     expect(screen.getByText("جاري التنفيذ")).toBeTruthy();
-    expect(screen.getByText("10")).toBeTruthy();
-    expect(screen.getByText("توصيات: 0 · مهام: 10")).toBeTruthy();
+    expect(within(screen.getByTestId("stat-card-جاري التنفيذ")).getByText("5")).toBeTruthy();
+    expect(screen.getByText("توصيات: 0 · مهام: 5")).toBeTruthy();
   });
 });

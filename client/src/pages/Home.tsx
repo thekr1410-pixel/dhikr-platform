@@ -31,6 +31,7 @@ function StatCard({
 }: { label: string; value: number | string; icon: React.ElementType; from: string; to: string; accent: string; sub?: string; }) {
   return (
     <div
+      data-testid={`stat-card-${label}`}
       className="relative rounded-2xl p-5 overflow-hidden transition-all duration-200 hover:shadow-xl hover:-translate-y-1 cursor-default"
       style={{ background: `linear-gradient(135deg, ${from} 0%, ${to} 100%)` }}
     >
