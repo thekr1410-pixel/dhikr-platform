@@ -33,8 +33,8 @@ function dueDateLabel(value?: Date | string | null) {
   return new Date(value).toLocaleDateString("ar-SA", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function WorkCard({ item }: { item: MyWorkItem }) {
-  const destination = getMyWorkDestination(item);
+function WorkCard({ item, assigneeSlug }: { item: MyWorkItem; assigneeSlug: string }) {
+  const destination = getMyWorkDestination(item, assigneeSlug);
   const isRecommendation = item.source === "recommendation";
 
   return (
@@ -130,7 +130,7 @@ export default function MyTasks() {
                     <div className="flex items-center gap-2.5"><span className={`flex h-9 w-9 items-center justify-center rounded-xl ${colors.icon}`}><Icon size={17} /></span><div><h2 className="font-bold">{title}</h2><p className="text-xs text-muted-foreground">{description}</p></div></div>
                     <span className={`text-lg font-bold ${colors.count}`}>{items.length}</span>
                   </div>
-                  {items.length > 0 ? <div className="space-y-2.5">{items.map((item) => <WorkCard key={`${item.source}-${item.id}`} item={item} />)}</div> : <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 bg-background/40 text-center"><span className={`h-2.5 w-2.5 rounded-full ${colors.dot}`} /><p className="text-xs text-muted-foreground">لا توجد عناصر في هذه القائمة</p></div>}
+                  {items.length > 0 ? <div className="space-y-2.5">{items.map((item) => <WorkCard key={`${item.source}-${item.id}`} item={item} assigneeSlug={selectedAssignee.slug} />)}</div> : <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 bg-background/40 text-center"><span className={`h-2.5 w-2.5 rounded-full ${colors.dot}`} /><p className="text-xs text-muted-foreground">لا توجد عناصر في هذه القائمة</p></div>}
                 </CardContent>
               </Card>;
             })}

@@ -7,7 +7,7 @@ import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
-import { getMyWorkDestination, groupMyWork, matchesMyWorkFilter, normalizeAssigneeName } from "../client/src/lib/myTasks";
+import { getMyWorkDestination, groupMyWork, isMyTasksTaskLocation, matchesMyWorkFilter, normalizeAssigneeName } from "../client/src/lib/myTasks";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -259,6 +259,13 @@ describe("my tasks work grouping", () => {
     expect(groups.today.map((item) => item.id)).toEqual([2]);
     expect(groups.upcoming.map((item) => item.id)).toEqual([3]);
     expect(getMyWorkDestination(groups.upcoming[0]!)).toBe("/recommendations/33");
+  });
+
+  it("keeps the personal-page context when opening a task", () => {
+    expect(getMyWorkDestination({ id: 9, title: "مهمة", status: "جاري التنفيذ", source: "task" }, "abdullah-zaher"))
+      .toBe("/tasks?task=9&from=my-tasks&assignee=abdullah-zaher");
+    expect(isMyTasksTaskLocation("task=9&from=my-tasks&assignee=abdullah-zaher")).toBe(true);
+    expect(isMyTasksTaskLocation("task=9")).toBe(false);
   });
 
   it("filters work into in-progress, overdue, and completed statuses", () => {

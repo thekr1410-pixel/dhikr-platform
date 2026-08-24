@@ -39,9 +39,14 @@ export function getMyWorkAssignee(item: MyWorkItem) {
   return normalizeAssigneeName(item.assignee === "أخرى" ? item.assigneeOther : item.assignee);
 }
 
-export function getMyWorkDestination(item: MyWorkItem) {
+export function getMyWorkDestination(item: MyWorkItem, assigneeSlug?: string) {
   if (item.source === "recommendation" && item.recommendationId) return `/recommendations/${item.recommendationId}`;
-  return `/tasks?task=${item.id}`;
+  const sourceContext = assigneeSlug ? `&from=my-tasks&assignee=${encodeURIComponent(assigneeSlug)}` : "";
+  return `/tasks?task=${item.id}${sourceContext}`;
+}
+
+export function isMyTasksTaskLocation(search: string) {
+  return new URLSearchParams(search).get("from") === "my-tasks";
 }
 
 function startOfDay(date: Date) {

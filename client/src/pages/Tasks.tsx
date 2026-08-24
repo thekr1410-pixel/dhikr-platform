@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EvidenceDropzone } from "@/components/EvidenceDropzone";
 import { trpc } from "@/lib/trpc";
 import { getAchievementDestination, getTaskIdFromLocation } from "@/lib/achievementNavigation";
+import { isMyTasksTaskLocation } from "@/lib/myTasks";
 import { isDeleteAllConfirmed } from "@/lib/deletionConfirmation";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ import {
   Clock, Edit, ExternalLink, FileText, Loader2, Plus, Save,
   Sparkles, Star, Trash2, Upload, User, X, Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 
@@ -155,10 +156,10 @@ function AchievementCard({ item, isRec, isAuthenticated, onDelete, onEdit, isFoc
 }
 
 // ===== EDIT TASK FORM =====
-function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, onCancel }: any) {
-  const { data: membersList } = trpc.members.list.useQuery();
-  const members = membersList ?? [];
-  const utils = trpc.useUtils();
+export function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, onCancel, hideAssigneeFields = false }: any) {
+const { data: membersList } = trpc.members.list.useQuery();
+const members = membersList ?? [];
+const utils = trpc.useUtils();
 
   // Evidence state inside edit form
   const [showEvidence, setShowEvidence] = useState(true);
@@ -225,8 +226,8 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
         <Label className="text-xs">الوصف (اختياري)</Label>
         <Textarea value={editDesc} onChange={(e: any) => setEditDesc(e.target.value)} rows={2} className="mt-1 resize-none text-sm" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
+      <div className={`grid gap-3 ${hideAssigneeFields ? "grid-cols-1" : "grid-cols-2"}`}>
+        {!hideAssigneeFields && <div>
           <Label className="text-xs">المنفذ</Label>
           <Select
             value={members.some((m: any) => m.name === editAssignee) ? editAssignee : (editAssignee === "أخرى" ? "أخرى" : "__custom__")}
@@ -241,7 +242,7 @@ function EditTaskForm({ item, editTitle, setEditTitle, editDesc, setEditDesc, ed
           {(editAssignee === "أخرى" || (!members.some((m: any) => m.name === editAssignee) && editAssignee !== "")) && (
             <Input value={editAssigneeOther} onChange={(e: any) => setEditAssigneeOther(e.target.value)} placeholder="اسم المنفذ" className="mt-1 text-sm" />
           )}
-        </div>
+        </div>}
         <div>
           <Label className="text-xs">الحالة</Label>
           <Select value={editStatus} onValueChange={(v: any) => setEditStatus(v)}>
@@ -369,9 +370,10 @@ function TaskRow({
   uploading, uploadProgress,
   fileInputRef, handleUploadFiles,
   createEvidence, deleteEvidence,
+  hideAssigneeFields,
 }: any) {
-  const [, setLocation] = useLocation();
-  const st = statusMap[item.status] ?? statusMap["لم يتم"];
+const [, setLocation] = useLocation();
+const st = statusMap[item.status] ?? statusMap["لم يتم"];
   const StIcon = st.icon;
   const itemKey = isRec ? `rec-${item.recommendationId}` : `task-${item.id}`;
   const getAssigneeName = (t: any) => t.assignee === "أخرى" ? (t.assigneeOther || "غير محدد") : t.assignee;
@@ -421,6 +423,7 @@ function TaskRow({
             editDue={editDue} setEditDue={setEditDue}
             updateTask={updateTask}
             onCancel={() => setEditingId(null)}
+            hideAssigneeFields={hideAssigneeFields}
           />
         ) : (
           <>
@@ -547,7 +550,8 @@ function TaskRow({
 export default function Tasks() {
   const { isAuthenticated } = useAuth();
   const search = useSearch();
-  const utils = trpc.useUtils();
+  const openedFromMyTasks = isMyTasksTaskLocation(search);
+const utils = trpc.useUtils();
 
   const [activeTab, setActiveTab] = useState<"active" | "done">("active");
   const [filter, setFilter] = useState("الكل");
@@ -803,9 +807,9 @@ export default function Tasks() {
   const ACTIVE_FILTERS = ["الكل", "لم يتم", "جاري التنفيذ", "ملغاة"];
   const filteredActive = filter === "الكل" ? activeItems : activeItems.filter((t: any) => t.status === filter);
 
-  const taskProps = { isAuthenticated, editingId, setEditingId, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, setConfirmDeleteId, expandedId, setExpandedId, evidenceTaskId, setEvidenceTaskId, evidenceMode, setEvidenceMode, evidenceName, setEvidenceName, evidenceUrl, setEvidenceUrl, selectedFiles, setSelectedFiles, uploading, uploadProgress, handleUploadFiles, createEvidence, deleteEvidence };
+  const taskProps = { isAuthenticated, editingId, setEditingId, editTitle, setEditTitle, editDesc, setEditDesc, editAssignee, setEditAssignee, editAssigneeOther, setEditAssigneeOther, editStatus, setEditStatus, editDue, setEditDue, updateTask, setConfirmDeleteId, expandedId, setExpandedId, evidenceTaskId, setEvidenceTaskId, evidenceMode, setEvidenceMode, evidenceName, setEvidenceName, evidenceUrl, setEvidenceUrl, selectedFiles, setSelectedFiles, uploading, uploadProgress, handleUploadFiles, createEvidence, deleteEvidence, hideAssigneeFields: openedFromMyTasks };
 
-  return (
+return (
     <DhikrLayout>
       <div className="space-y-6 animate-fade-in-up">
         {/* Header */}
@@ -1075,6 +1079,7 @@ export default function Tasks() {
                       editDue={achieveEditDue} setEditDue={setAchieveEditDue}
                       updateTask={{ mutate: (data: any) => updateTask.mutate(data), isPending: updateTask.isPending }}
                       onCancel={() => setEditingAchievementId(null)}
+                      hideAssigneeFields={openedFromMyTasks}
                     />
                   </CardContent>
                 </Card>
