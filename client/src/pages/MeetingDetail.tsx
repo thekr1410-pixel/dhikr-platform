@@ -9,11 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
+import { toMeetingEditorDraft, toMeetingUpdateInput, type MeetingEditorDraft } from "@/lib/meetingEditor";
+import { MeetingDetailsEditor } from "@/components/MeetingDetailsEditor";
 import {
   ArrowLeft, BookOpen, Calendar, CheckCircle2, ChevronDown, ClipboardList,
   Clock, Download, Edit, FileText, Loader2, Plus, Save, Sparkles, Trash2, User, Users, X,
 } from "lucide-react";
-import { useState } from "react";
+import React, { useState } from "react";
 import { toast } from "sonner";
 import { Link, useParams } from "wouter";
 import { exportToPDF, exportToWord } from "@/lib/exportMinutes";
@@ -258,7 +260,7 @@ export default function MeetingDetail() {
   const { data, isLoading } = trpc.meetings.byId.useQuery({ id: meetingId });
 
   const updateMeeting = trpc.meetings.update.useMutation({
-    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); toast.success("تم الحفظ"); setEditingSummary(false); },
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.meetings.list.invalidate(); toast.success("تم الحفظ"); setEditingSummary(false); setEditingMeeting(false); },
   });
   const createRec = trpc.recommendations.create.useMutation({
     onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.dashboard.stats.invalidate(); toast.success("تمت إضافة التوصية"); setShowNewRec(false); setNewRecTitle(""); setNewRecAssignee(""); setNewRecDue(""); setNewRecDesc(""); },
@@ -280,6 +282,8 @@ export default function MeetingDetail() {
   });
 
   const [editingSummary, setEditingSummary] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState(false);
+  const [meetingDraft, setMeetingDraft] = useState<MeetingEditorDraft | null>(null);
   const [summary, setSummary] = useState("");
   const [showNewRec, setShowNewRec] = useState(false);
   const [newRecTitle, setNewRecTitle] = useState("");
@@ -352,43 +356,47 @@ export default function MeetingDetail() {
     }
   };
 
+  const openMeetingEditor = () => {
+    setMeetingDraft(toMeetingEditorDraft(meeting));
+    setEditingMeeting(true);
+  };
+
+  const saveMeetingDetails = () => {
+    if (!meetingDraft?.title.trim()) {
+      toast.error("يرجى إدخال عنوان الاجتماع");
+      return;
+    }
+    updateMeeting.mutate(toMeetingUpdateInput(meetingId, meetingDraft));
+  };
+
   return (
     <DhikrLayout>
       <div className="max-w-3xl mx-auto space-y-6 animate-fade-in-up">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <Link href="/meetings"><a className="mt-1 p-2 rounded-lg hover:bg-muted transition-colors"><ArrowLeft size={18} /></a></Link>
+          <Link href="/meetings" className="mt-1 p-2 rounded-lg hover:bg-muted transition-colors"><ArrowLeft size={18} /></Link>
           <div className="flex-1">
             <div className="flex items-start justify-between gap-2">
               <h1 className="text-xl font-bold">{meeting.title}</h1>
               {isAuthenticated && (
-                <div className="relative shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setExportMenuOpen(!exportMenuOpen)}
-                    className="gap-1.5"
-                  >
-                    <Download size={14} />تصدير المحضر <ChevronDown size={12} />
-                  </Button>
-                  {exportMenuOpen && (
-                    <div className="absolute left-0 top-full mt-1 w-44 glass rounded-xl shadow-xl border border-border/50 overflow-hidden z-50">
-                      <button
-                        onClick={handleExportPDF}
-                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right"
-                      >
-                        <FileText size={14} className="text-red-500" />
-                        تصدير PDF
-                      </button>
-                      <button
-                        onClick={handleExportWord}
-                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right border-t border-border/30"
-                      >
-                        <FileText size={14} className="text-blue-500" />
-                        تصدير Word
-                      </button>
-                    </div>
-                  )}
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={openMeetingEditor} className="gap-1.5"><Edit size={14} />تعديل الاجتماع</Button>
+                  <div className="relative shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setExportMenuOpen(!exportMenuOpen)}
+                      className="gap-1.5"
+                    >
+                      <Download size={14} />تصدير المحضر <ChevronDown size={12} />
+                    </Button>
+                    {exportMenuOpen && (
+                      <div className="absolute left-0 top-full mt-1 w-44 glass rounded-xl shadow-xl border border-border/50 overflow-hidden z-50">
+                        <button onClick={handleExportPDF} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right"><FileText size={14} className="text-red-500" />تصدير PDF</button>
+                        <button onClick={handleExportWord} className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-primary/10 transition-colors text-right border-t border-border/30"><FileText size={14} className="text-blue-500" />تصدير Word</button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -400,6 +408,8 @@ export default function MeetingDetail() {
             </div>
           </div>
         </div>
+
+        {editingMeeting && meetingDraft && <MeetingDetailsEditor draft={meetingDraft} isSaving={updateMeeting.isPending} onChange={setMeetingDraft} onCancel={() => setEditingMeeting(false)} onSave={saveMeetingDetails} />}
 
         {/* Attendance */}
         <AttendanceSection
@@ -515,9 +525,7 @@ export default function MeetingDetail() {
                     ) : (
                       <div className="flex items-start gap-3 p-3 rounded-xl hover:bg-primary/5 transition-colors group border border-transparent hover:border-primary/20">
                         <div className="flex-1 min-w-0">
-                          <Link href={`/recommendations/${rec.id}`}>
-                            <a className="text-sm font-medium hover:text-primary transition-colors">{rec.title}</a>
-                          </Link>
+                          <Link href={`/recommendations/${rec.id}`} className="text-sm font-medium hover:text-primary transition-colors">{rec.title}</Link>
                           {rec.assignee && <p className="text-xs text-muted-foreground mt-0.5">المسؤول: {rec.assignee}</p>}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">

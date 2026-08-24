@@ -1,7 +1,7 @@
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { BookOpen, Calendar, Clock, Plus, Trash2, User } from "lucide-react";
-import { useState } from "react";
+import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import DhikrLayout from "@/components/DhikrLayout";
 import { Button } from "@/components/ui/button";
@@ -91,29 +91,40 @@ export default function Meetings() {
         ) : meetings && meetings.length > 0 ? (
           <div className="space-y-3 animate-stagger">
             {meetings.map((meeting) => (
-              <Card key={meeting.id} className="glass border-border/50 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <Card
+                key={meeting.id}
+                className="glass border-border/50 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                role="link"
+                tabIndex={0}
+                aria-label={`فتح وتعديل الاجتماع: ${meeting.title}`}
+                onClick={() => navigate(`/meetings/${meeting.id}`)}
+                onKeyDown={(event) => {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    navigate(`/meetings/${meeting.id}`);
+                  }
+                }}
+              >
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
-                    <Link href={`/meetings/${meeting.id}`}>
-                      <a className="flex items-start gap-3 flex-1 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                          <BookOpen size={18} className="text-primary" />
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                        <BookOpen size={18} className="text-primary" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-foreground truncate">{meeting.title}</h3>
+                        <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1"><Calendar size={12} />{new Date(meeting.date).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                          {meeting.startTime && <span className="flex items-center gap-1"><Clock size={12} />{meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}</span>}
+                          {meeting.secretary && <span className="flex items-center gap-1"><User size={12} />{meeting.secretary}</span>}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-foreground truncate">{meeting.title}</h3>
-                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1"><Calendar size={12} />{new Date(meeting.date).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
-                            {meeting.startTime && <span className="flex items-center gap-1"><Clock size={12} />{meeting.startTime}{meeting.endTime && ` - ${meeting.endTime}`}</span>}
-                            {meeting.secretary && <span className="flex items-center gap-1"><User size={12} />{meeting.secretary}</span>}
-                          </div>
-                        </div>
-                      </a>
-                    </Link>
+                      </div>
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-secondary text-secondary-foreground">{meeting.type}</span>
                       <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", statusColors[meeting.status] ?? "bg-gray-100 text-gray-600")}>{meeting.status}</span>
                       {isAuthenticated && (
-                        <button onClick={() => setConfirmDeleteId(meeting.id)} className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors" title="حذف">
+                        <button onClick={(event) => { event.stopPropagation(); setConfirmDeleteId(meeting.id); }} className="p-1.5 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors" title="حذف">
                           <Trash2 size={15} />
                         </button>
                       )}
