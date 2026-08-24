@@ -22,7 +22,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 
-const ASSIGNEES = ["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"] as const;
+const ASSIGNEES = ["عبدالله زاهر", "عبدالله ناصر", "أخرى"] as const;
 const STATUSES = ["لم يتم", "جاري التنفيذ", "تم الإنجاز", "ملغاة"] as const;
 const NEW_TASK_STATUS_OPTIONS = [
   { value: "لم يتم", label: "لم يتم" },
@@ -400,7 +400,8 @@ function TaskRow({
   };
 
   return (
-    <Card
+      <Card
+        id={!isRec ? `task-row-${item.id}` : undefined}
       className={cn("glass border-border/50 cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isRec && "border-r-2 border-r-blue-400/60")}
       role="link"
       tabIndex={0}
@@ -560,7 +561,7 @@ export default function Tasks() {
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
-  const [assignee, setAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
+  const [assignee, setAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر");
   const [assigneeOther, setAssigneeOther] = useState("");
   const [newTaskStatus, setNewTaskStatus] = useState<typeof STATUSES[number]>("لم يتم");
   const [dueDate, setDueDate] = useState("");
@@ -575,7 +576,7 @@ export default function Tasks() {
 
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
-  const [editAssignee, setEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
+  const [editAssignee, setEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر");
   const [editAssigneeOther, setEditAssigneeOther] = useState("");
   const [editStatus, setEditStatus] = useState<typeof STATUSES[number]>("لم يتم");
   const [editDue, setEditDue] = useState("");
@@ -601,18 +602,30 @@ export default function Tasks() {
       return;
     }
 
-    setActiveTab("done");
+    const isCompletedTask = targetTask.status === "تم الإنجاز";
+    setActiveTab(isCompletedTask ? "done" : "active");
     setFocusedTaskId(taskId);
     setEditingRecAchievementId(null);
-    setEditingAchievementId(targetTask.id);
-    setAchieveEditTitle(targetTask.title);
-    setAchieveEditDesc(targetTask.description ?? "");
-    setAchieveEditAssignee(targetTask.assignee);
-    setAchieveEditAssigneeOther(targetTask.assigneeOther ?? "");
-    setAchieveEditStatus(targetTask.status);
-    setAchieveEditDue(targetTask.dueDate ? new Date(targetTask.dueDate).toISOString().split("T")[0] : "");
+    if (isCompletedTask) {
+      setEditingAchievementId(targetTask.id);
+      setAchieveEditTitle(targetTask.title);
+      setAchieveEditDesc(targetTask.description ?? "");
+      setAchieveEditAssignee(targetTask.assignee);
+      setAchieveEditAssigneeOther(targetTask.assigneeOther ?? "");
+      setAchieveEditStatus(targetTask.status);
+      setAchieveEditDue(targetTask.dueDate ? new Date(targetTask.dueDate).toISOString().split("T")[0] : "");
+    } else {
+      setEditingAchievementId(null);
+      setEditingId(targetTask.id);
+      setEditTitle(targetTask.title);
+      setEditDesc(targetTask.description ?? "");
+      setEditAssignee(targetTask.assignee);
+      setEditAssigneeOther(targetTask.assigneeOther ?? "");
+      setEditStatus(targetTask.status);
+      setEditDue(targetTask.dueDate ? new Date(targetTask.dueDate).toISOString().split("T")[0] : "");
+    }
     const frame = window.requestAnimationFrame(() => {
-      const details = document.getElementById(`task-details-${taskId}`);
+      const details = document.getElementById(isCompletedTask ? `task-details-${taskId}` : `task-row-${taskId}`);
       details?.scrollIntoView({ behavior: "smooth", block: "center" });
       details?.focus({ preventScroll: true });
     });
@@ -626,7 +639,7 @@ export default function Tasks() {
   const resetCurrentNewTask = () => {
     setTitle("");
     setDesc("");
-    setAssignee("عبدالله زاهر الشهري");
+    setAssignee("عبدالله زاهر");
     setAssigneeOther("");
     setNewTaskStatus("لم يتم");
     setDueDate("");
@@ -744,7 +757,7 @@ export default function Tasks() {
   });
   const [achieveEditTitle, setAchieveEditTitle] = useState("");
   const [achieveEditDesc, setAchieveEditDesc] = useState("");
-  const [achieveEditAssignee, setAchieveEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر الشهري");
+  const [achieveEditAssignee, setAchieveEditAssignee] = useState<typeof ASSIGNEES[number]>("عبدالله زاهر");
   const [achieveEditAssigneeOther, setAchieveEditAssigneeOther] = useState("");
   const [achieveEditStatus, setAchieveEditStatus] = useState<typeof STATUSES[number]>("تم الإنجاز");
   const [achieveEditDue, setAchieveEditDue] = useState("");

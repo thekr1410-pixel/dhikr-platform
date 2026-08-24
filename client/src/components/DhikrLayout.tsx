@@ -3,6 +3,7 @@ import { getLoginUrl } from "@/const";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
+  BriefcaseBusiness,
   BookOpen,
   CheckSquare,
   ChevronLeft,
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: "/meetings", icon: BookOpen, label: "الاجتماعات" },
   { href: "/recommendations", icon: BarChart3, label: "التوصيات" },
   { href: "/tasks", icon: CheckSquare, label: "مهام ذِكر" },
+  { href: "/my-tasks/abdullah-zaher", icon: BriefcaseBusiness, label: "مهامي" },
   { href: "/ideas", icon: Lightbulb, label: "بنك الأفكار" },
   { href: "/archive", icon: Shield, label: "الشواهد" },
   { href: "/stats", icon: BarChart3, label: "المؤشرات" },

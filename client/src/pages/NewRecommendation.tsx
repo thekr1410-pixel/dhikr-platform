@@ -45,9 +45,7 @@ export default function NewRecommendation() {
       <DhikrLayout>
         <div className="text-center py-16">
           <p className="text-muted-foreground mb-4">يجب تسجيل الدخول</p>
-          <a href={getLoginUrl()}>
-            <Button>تسجيل الدخول</Button>
-          </a>
+          <Button onClick={() => { window.location.href = getLoginUrl(); }}>تسجيل الدخول</Button>
         </div>
       </DhikrLayout>
     );
@@ -67,10 +65,8 @@ export default function NewRecommendation() {
     <DhikrLayout>
       <div className="max-w-2xl mx-auto space-y-6 animate-fade-in-up">
         <div className="flex items-center gap-3">
-          <Link href="/recommendations">
-            <a className="p-2 rounded-lg hover:bg-muted transition-colors">
-              <ArrowLeft size={18} />
-            </a>
+          <Link href="/recommendations" className="p-2 rounded-lg hover:bg-muted transition-colors">
+            <ArrowLeft size={18} />
           </Link>
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">
@@ -103,10 +99,8 @@ export default function NewRecommendation() {
                     </p>
                     <div className="mt-1 space-y-1">
                       {similar.map((s) => (
-                        <Link key={s.id} href={`/recommendations/${s.id}`}>
-                          <a className="text-xs text-yellow-700 hover:text-yellow-900 underline block">
-                            {s.title}
-                          </a>
+                        <Link key={s.id} href={`/recommendations/${s.id}`} className="block text-xs text-yellow-700 underline hover:text-yellow-900">
+                          {s.title}
                         </Link>
                       ))}
                     </div>
@@ -166,9 +160,7 @@ export default function NewRecommendation() {
               </div>
             </div>
             <div className="flex gap-3 justify-end pt-2">
-              <Link href="/recommendations">
-                <Button variant="outline">إلغاء</Button>
-              </Link>
+              <Button variant="outline" onClick={() => navigate("/recommendations")}>إلغاء</Button>
               <Button onClick={handleSubmit} disabled={createRec.isPending} className="gap-2">
                 <Save size={16} />
                 {createRec.isPending ? "جاري الحفظ..." : "حفظ التوصية"}

@@ -196,15 +196,13 @@ export default function Home() {
               { href: "/ideas", icon: Lightbulb, label: "بنك الأفكار" },
               { href: "/stats", icon: BarChart3, label: "المؤشرات" },
             ].map((item) => (
-              <Link key={item.href} href={item.href}>
-                <a className={cn(
-                  "flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-200",
-                  "hover:shadow-md hover:-translate-y-0.5 text-center",
-                  item.primary ? "bg-primary text-primary-foreground shadow-md" : "glass hover:bg-primary/5"
-                )}>
-                  <item.icon size={22} />
-                  <span className="text-xs font-medium">{item.label}</span>
-                </a>
+              <Link key={item.href} href={item.href} className={cn(
+                "flex flex-col items-center gap-2 p-4 rounded-2xl transition-all duration-200",
+                "hover:shadow-md hover:-translate-y-0.5 text-center",
+                item.primary ? "bg-primary text-primary-foreground shadow-md" : "glass hover:bg-primary/5"
+              )}>
+                <item.icon size={22} />
+                <span className="text-xs font-medium">{item.label}</span>
               </Link>
             ))}
           </div>
@@ -222,11 +220,9 @@ export default function Home() {
                 </span>
               )}
             </h2>
-            <Link href="/tasks?tab=done">
-              <a className="text-xs text-primary hover:underline flex items-center gap-1">
-                <CheckSquare size={12} />
-                عرض الكل في مهام ذِكر
-              </a>
+            <Link href="/tasks?tab=done" className="flex items-center gap-1 text-xs text-primary hover:underline">
+              <CheckSquare size={12} />
+              عرض الكل في مهام ذِكر
             </Link>
           </div>
 
@@ -244,11 +240,9 @@ export default function Home() {
                 />
               ))}
               {doneItems.length > 10 && (
-                <Link href="/tasks">
-                  <a className="rounded-2xl border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-2 p-4 text-muted-foreground hover:text-primary hover:border-primary/40 transition-all min-h-[140px]">
-                    <Plus size={20} />
-                    <span className="text-xs font-medium">+{doneItems.length - 10} أخرى</span>
-                  </a>
+                <Link href="/tasks" className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border/50 p-4 text-muted-foreground transition-all hover:border-primary/40 hover:text-primary">
+                  <Plus size={20} />
+                  <span className="text-xs font-medium">+{doneItems.length - 10} أخرى</span>
                 </Link>
               )}
             </div>

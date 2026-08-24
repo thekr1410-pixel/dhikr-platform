@@ -408,10 +408,8 @@ export default function RecommendationDetail() {
       <div className="max-w-3xl mx-auto space-y-6 animate-fade-in-up">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <Link href="/recommendations">
-            <a className="mt-1 p-2 rounded-lg hover:bg-muted transition-colors">
-              <ArrowLeft size={18} />
-            </a>
+          <Link href="/recommendations" className="mt-1 rounded-lg p-2 transition-colors hover:bg-muted">
+            <ArrowLeft size={18} />
           </Link>
           <div className="flex-1">
             <div className="flex items-start justify-between gap-3">

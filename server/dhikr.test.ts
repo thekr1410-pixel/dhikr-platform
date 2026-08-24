@@ -7,6 +7,7 @@ import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
+import { getMyWorkDestination, groupMyWork, normalizeAssigneeName } from "../client/src/lib/myTasks";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -176,7 +177,7 @@ describe("tasks.create", () => {
 
     await expect(caller.tasks.create({
       title: "مهمة تحقق",
-      assignee: "عبدالله زاهر الشهري",
+      assignee: "عبدالله زاهر",
       status: "جاري العمل" as any,
     })).rejects.toThrow();
   });
@@ -235,8 +236,25 @@ describe("uploaded evidence type", () => {
 
 describe("recommendation assignee options", () => {
   it("uses the requested assignees and keeps custom names outside the preset list", () => {
-    expect(RECOMMENDATION_ASSIGNEES).toEqual(["عبدالله ناصر الشهري", "عبدالله علي الشهري"]);
-    expect(isRecommendationAssignee("عبدالله علي الشهري")).toBe(true);
+    expect(RECOMMENDATION_ASSIGNEES).toEqual(["عبدالله زاهر", "عبدالله ناصر"]);
+    expect(isRecommendationAssignee("عبدالله زاهر")).toBe(true);
     expect(isRecommendationAssignee("اسم مخصص")).toBe(false);
+  });
+});
+
+describe("my tasks work grouping", () => {
+  it("normalizes prior names and groups a person’s active work by due date", () => {
+    const groups = groupMyWork([
+      { id: 1, title: "متأخرة", assignee: "عبدالله ناصر الشهري", status: "جاري التنفيذ", dueDate: "2026-08-23", source: "task" },
+      { id: 2, title: "اليوم", assignee: "عبدالله ناصر", status: "لم يتم", dueDate: "2026-08-24", source: "task" },
+      { id: 3, title: "قادمة", assignee: "أخرى", assigneeOther: "عبدالله ناصر", status: "لم يبدأ", dueDate: "2026-08-26", source: "recommendation", recommendationId: 33 },
+      { id: 4, title: "منجزة", assignee: "عبدالله ناصر", status: "تم الإنجاز", dueDate: "2026-08-24", source: "task" },
+    ], "عبدالله ناصر", new Date("2026-08-24T12:00:00"));
+
+    expect(normalizeAssigneeName("عبدالله علي الشهري")).toBe("عبدالله زاهر");
+    expect(groups.overdue.map((item) => item.id)).toEqual([1]);
+    expect(groups.today.map((item) => item.id)).toEqual([2]);
+    expect(groups.upcoming.map((item) => item.id)).toEqual([3]);
+    expect(getMyWorkDestination(groups.upcoming[0]!)).toBe("/recommendations/33");
   });
 });

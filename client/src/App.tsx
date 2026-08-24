@@ -18,6 +18,7 @@ import Stats from "./pages/Stats";
 import Profile from "./pages/Profile";
 import Members from "./pages/Members";
 import Tasks from "./pages/Tasks";
+import MyTasks from "./pages/MyTasks";
 
 function Router() {
   return (
@@ -31,6 +32,8 @@ function Router() {
       <Route path="/recommendations/:id" component={RecommendationDetail} />
       <Route path="/ideas" component={Ideas} />
       <Route path="/tasks" component={Tasks} />
+      <Route path="/my-tasks" component={MyTasks} />
+      <Route path="/my-tasks/:assignee" component={MyTasks} />
       <Route path="/archive" component={Archive} />
       <Route path="/stats" component={Stats} />
       <Route path="/profile" component={Profile} />

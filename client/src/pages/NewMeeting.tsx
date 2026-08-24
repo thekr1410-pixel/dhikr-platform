@@ -115,7 +115,7 @@ export default function NewMeeting() {
       <DhikrLayout>
         <div className="text-center py-16">
           <p className="text-muted-foreground mb-4">يجب تسجيل الدخول لإنشاء اجتماع</p>
-          <a href={getLoginUrl()}><Button>تسجيل الدخول</Button></a>
+          <Button onClick={() => { window.location.href = getLoginUrl(); }}>تسجيل الدخول</Button>
         </div>
       </DhikrLayout>
     );

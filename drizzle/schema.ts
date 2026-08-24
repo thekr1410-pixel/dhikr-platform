@@ -158,8 +158,8 @@ export const tasks = mysqlTable("tasks", {
   title: varchar("title", { length: 500 }).notNull(),
   description: text("description"),
   assignee: mysqlEnum("assignee", [
-    "عبدالله زاهر الشهري",
-    "عبدالله ناصر الشهري",
+    "عبدالله زاهر",
+    "عبدالله ناصر",
     "أخرى",
   ]).notNull(),
   assigneeOther: varchar("assigneeOther", { length: 200 }),

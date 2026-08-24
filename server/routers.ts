@@ -549,7 +549,7 @@ export const appRouter = router({
       .input(z.object({
         title: z.string().min(1),
         description: z.string().optional(),
-        assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]),
+        assignee: z.enum(["عبدالله زاهر", "عبدالله ناصر", "أخرى"]),
         assigneeOther: z.string().optional(),
         status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]).optional(),
         dueDate: z.date().optional(),
@@ -563,7 +563,7 @@ export const appRouter = router({
         tasks: z.array(z.object({
           title: z.string().min(1),
           description: z.string().optional(),
-          assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]),
+          assignee: z.enum(["عبدالله زاهر", "عبدالله ناصر", "أخرى"]),
           assigneeOther: z.string().optional(),
           status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]),
           dueDate: z.date().optional(),
@@ -577,7 +577,7 @@ export const appRouter = router({
         id: z.number(),
         title: z.string().optional(),
         description: z.string().optional(),
-        assignee: z.enum(["عبدالله زاهر الشهري", "عبدالله ناصر الشهري", "أخرى"]).optional(),
+        assignee: z.enum(["عبدالله زاهر", "عبدالله ناصر", "أخرى"]).optional(),
         assigneeOther: z.string().optional(),
         status: z.enum(["تم الإنجاز", "لم يتم", "جاري التنفيذ", "ملغاة"]).optional(),
         dueDate: z.string().optional(),
