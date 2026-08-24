@@ -303,6 +303,8 @@ export async function getDashboardStats() {
       totalEvidences: 0,
       achievementRate: 0,
       doneTasks: 0,
+      inProgressTasks: 0,
+      totalInProgress: 0,
       totalDone: 0,
     };
   }
@@ -337,17 +339,25 @@ export async function getDashboardStats() {
     .select({ count: sql<number>`count(*)` })
     .from(tasks)
     .where(eq(tasks.status, "تم الإنجاز"));
+  const [inProgressTasksCount] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(tasks)
+    .where(eq(tasks.status, "جاري التنفيذ"));
 
   const total = Number(recsCount?.count ?? 0);
   const done = Number(doneCount?.count ?? 0);
   const doneTasksNum = Number(doneTasksCount?.count ?? 0);
+  const inProgressTasksNum = Number(inProgressTasksCount?.count ?? 0);
+  const inProgressRecommendationsNum = Number(inProgressCount?.count ?? 0);
   const achievementRate = total > 0 ? Math.round((done / total) * 100) : 0;
 
   return {
     totalMeetings: Number(meetingsCount?.count ?? 0),
     totalRecommendations: total,
     doneRecommendations: done,
-    inProgressRecommendations: Number(inProgressCount?.count ?? 0),
+    inProgressRecommendations: inProgressRecommendationsNum,
+    inProgressTasks: inProgressTasksNum,
+    totalInProgress: inProgressRecommendationsNum + inProgressTasksNum,
     lateRecommendations: Number(lateCount?.count ?? 0),
     cancelledRecommendations: Number(cancelledCount?.count ?? 0),
     waitingRecommendations: Number(waitingCount?.count ?? 0),

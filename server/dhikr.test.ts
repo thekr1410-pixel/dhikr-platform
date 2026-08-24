@@ -110,6 +110,9 @@ describe("dashboard.stats", () => {
     expect(stats).toHaveProperty("totalMeetings");
     expect(stats).toHaveProperty("totalRecommendations");
     expect(stats).toHaveProperty("doneRecommendations");
+    expect(stats).toHaveProperty("inProgressTasks");
+    expect(stats).toHaveProperty("totalInProgress");
+    expect(stats.totalInProgress).toBe(stats.inProgressRecommendations + stats.inProgressTasks);
     expect(stats).toHaveProperty("achievementRate");
     expect(typeof stats.achievementRate).toBe("number");
     expect(stats.achievementRate).toBeGreaterThanOrEqual(0);

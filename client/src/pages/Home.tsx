@@ -1,3 +1,4 @@
+import React from "react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { getAchievementDestination } from "@/lib/achievementNavigation";
@@ -155,7 +156,7 @@ export default function Home() {
             <StatCard label="الاجتماعات"   value={statsLoading ? "-" : (stats?.totalMeetings ?? 0)}             icon={BookOpen}    from="#334155" to="#0f172a" accent="#94a3b8" />
             <StatCard label="التوصيات"   value={statsLoading ? "-" : (stats?.totalRecommendations ?? 0)}      icon={FileText}    from="#2563eb" to="#1e3a8a" accent="#93c5fd" />
             <StatCard label="المنجزة"    value={statsLoading ? "-" : ((stats?.doneRecommendations ?? 0) + (stats?.doneTasks ?? 0))}       icon={CheckCircle2} from="#059669" to="#064e3b" accent="#6ee7b7" sub={statsLoading ? undefined : `توصيات: ${stats?.doneRecommendations ?? 0} · مهام: ${stats?.doneTasks ?? 0}`} />
-            <StatCard label="جاري التنفيذ" value={statsLoading ? "-" : (stats?.inProgressRecommendations ?? 0)} icon={Clock}       from="#d97706" to="#92400e" accent="#fcd34d" />
+            <StatCard label="جاري التنفيذ" value={statsLoading ? "-" : (stats?.totalInProgress ?? 0)} icon={Clock}       from="#d97706" to="#92400e" accent="#fcd34d" sub={statsLoading ? undefined : `توصيات: ${stats?.inProgressRecommendations ?? 0} · مهام: ${stats?.inProgressTasks ?? 0}`} />
             <StatCard label="المتأخرة"   value={statsLoading ? "-" : (stats?.lateRecommendations ?? 0)}      icon={AlertCircle}  from="#dc2626" to="#7f1d1d" accent="#fca5a5" />
             <StatCard label="في الانتظار" value={statsLoading ? "-" : (stats?.waitingRecommendations ?? 0)}   icon={Hourglass}   from="#7c3aed" to="#3b0764" accent="#c4b5fd" />
             <StatCard label="الملغاة"    value={statsLoading ? "-" : (stats?.cancelledRecommendations ?? 0)} icon={XCircle}     from="#6b7280" to="#1f2937" accent="#e2e8f0" />
