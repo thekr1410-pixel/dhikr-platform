@@ -10,20 +10,23 @@ import { trpc } from "@/lib/trpc";
 import { BellRing, BookOpen, Calendar, CheckCircle2, ClipboardList, Clock3, Edit, FileText, Lightbulb, ListChecks, Pause, Play, Plus, RotateCcw, Save, TimerReset, Trash2, Users, Volume2, VolumeX, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { getLoginUrl } from "@/const";
 import { RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "@/lib/meetingTools";
 
 interface AttendeeRow { memberName: string; status: "حاضر" | "معتذر" | "غائب"; }
-interface TopicRow { title: string; description: string; editMode?: boolean; isCompleted?: boolean; }
-interface RecRow { title: string; description: string; assignee: string; assigneeIsOther?: boolean; dueDate: string; editMode?: boolean; }
+interface TopicRow { id?: number; title: string; description: string; editMode?: boolean; isCompleted?: boolean; }
+interface RecRow { id?: number; title: string; description: string; assignee: string; assigneeIsOther?: boolean; dueDate: string; editMode?: boolean; }
 interface IdeaRow { title: string; description: string; }
 
 export default function NewMeeting() {
   const { isAuthenticated } = useAuth();
+  const { id } = useParams<{ id?: string }>();
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
+  const editingMeetingId = Number(id ?? 0);
+  const isEditMode = Number.isInteger(editingMeetingId) && editingMeetingId > 0;
 
   const [title, setTitle] = useState("");
   const [type, setType] = useState<"عادي" | "طارئ" | "دوري" | "استثنائي">("عادي");
@@ -41,14 +44,36 @@ export default function NewMeeting() {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [hasTimerExceeded, setHasTimerExceeded] = useState(false);
   const [isSoundAlertEnabled, setIsSoundAlertEnabled] = useState(true);
+  const [loadedMeetingId, setLoadedMeetingId] = useState<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   const { data: membersList } = trpc.members.list.useQuery();
+  const { data: existingMeetingData, isLoading: isLoadingExistingMeeting } = trpc.meetings.byId.useQuery({ id: editingMeetingId }, { enabled: isEditMode });
   const createMeeting = trpc.meetings.create.useMutation();
+  const updateMeeting = trpc.meetings.update.useMutation();
   const saveAttendance = trpc.meetings.saveAttendance.useMutation();
   const createAgenda = trpc.agenda.create.useMutation();
+  const updateAgenda = trpc.agenda.update.useMutation();
+  const deleteAgenda = trpc.agenda.delete.useMutation();
   const createRec = trpc.recommendations.create.useMutation();
+  const updateRec = trpc.recommendations.update.useMutation();
+  const deleteRec = trpc.recommendations.delete.useMutation();
   const createIdea = trpc.ideas.create.useMutation();
+
+  useEffect(() => {
+    if (!isEditMode || !existingMeetingData || loadedMeetingId === editingMeetingId) return;
+    const { meeting, attendance: savedAttendance, agenda, recommendations: savedRecommendations } = existingMeetingData;
+    setTitle(meeting.title);
+    setType(meeting.type);
+    setDate(new Date(meeting.date).toISOString().slice(0, 10));
+    setStartTime(meeting.startTime ?? "");
+    setEndTime(meeting.endTime ?? "");
+    setSecretary(meeting.secretary ?? "");
+    setAttendees(savedAttendance.length > 0 ? savedAttendance.map((attendee) => ({ memberName: attendee.memberName, status: attendee.status as AttendeeRow["status"] })) : [{ memberName: "", status: "حاضر" }]);
+    setTopics(agenda.length > 0 ? agenda.map((topic) => ({ id: topic.id, title: topic.title, description: topic.description ?? "" })) : [{ title: "", description: "" }]);
+    setRecommendations(savedRecommendations.map((recommendation) => ({ id: recommendation.id, title: recommendation.title, description: recommendation.description ?? "", assignee: recommendation.assignee ?? "", assigneeIsOther: Boolean(recommendation.assignee && !RECOMMENDATION_ASSIGNEES.includes(recommendation.assignee as typeof RECOMMENDATION_ASSIGNEES[number])), dueDate: recommendation.dueDate ? new Date(recommendation.dueDate).toISOString().slice(0, 10) : "" })));
+    setLoadedMeetingId(editingMeetingId);
+  }, [editingMeetingId, existingMeetingData, isEditMode, loadedMeetingId]);
 
   const activeTopicTitle = topics[activeTopicIndex]?.title.trim() || `المحور ${activeTopicIndex + 1}`;
 
@@ -121,25 +146,49 @@ export default function NewMeeting() {
     );
   }
 
+  if (isEditMode && isLoadingExistingMeeting) {
+    return <DhikrLayout><div className="max-w-6xl mx-auto py-16 text-center text-muted-foreground">جاري تحميل بيانات الاجتماع...</div></DhikrLayout>;
+  }
+
+  if (isEditMode && !existingMeetingData) {
+    return <DhikrLayout><div className="max-w-6xl mx-auto py-16 text-center"><p className="text-muted-foreground">الاجتماع غير موجود</p><Button variant="outline" className="mt-4" onClick={() => navigate("/meetings")}>العودة للاجتماعات</Button></div></DhikrLayout>;
+  }
+
   const handleSubmit = async () => {
     if (!title.trim()) { toast.error("يرجى إدخال عنوان الاجتماع"); return; }
     if (!date) { toast.error("يرجى تحديد تاريخ الاجتماع"); return; }
     try {
-      const result = await createMeeting.mutateAsync({ title, type, date, startTime: startTime || undefined, endTime: endTime || undefined, secretary: secretary || undefined });
-      const meetingId = result?.insertId;
-      if (!meetingId) { toast.error("حدث خطأ أثناء إنشاء الاجتماع"); return; }
+      const meetingId = isEditMode ? editingMeetingId : (await createMeeting.mutateAsync({ title, type, date, startTime: startTime || undefined, endTime: endTime || undefined, secretary: secretary || undefined }))?.insertId;
+      if (!meetingId) { toast.error(isEditMode ? "تعذر العثور على الاجتماع" : "حدث خطأ أثناء إنشاء الاجتماع"); return; }
+
+      if (isEditMode) {
+        await updateMeeting.mutateAsync({ id: meetingId, title, type, date, startTime: startTime || undefined, endTime: endTime || undefined, secretary: secretary || undefined });
+      }
 
       const validAttendees = attendees.filter((a) => a.memberName.trim());
-      if (validAttendees.length > 0) await saveAttendance.mutateAsync({ meetingId, attendees: validAttendees });
+      await saveAttendance.mutateAsync({ meetingId, attendees: validAttendees });
 
       const validTopics = topics.filter((t) => t.title.trim());
+      if (isEditMode) {
+        for (const savedTopic of existingMeetingData?.agenda ?? []) {
+          if (!validTopics.some((topic) => topic.id === savedTopic.id)) await deleteAgenda.mutateAsync({ id: savedTopic.id });
+        }
+      }
       for (let i = 0; i < validTopics.length; i++) {
-        await createAgenda.mutateAsync({ meetingId, title: validTopics[i].title, description: validTopics[i].description || undefined, order: i + 1 });
+        const topic = validTopics[i];
+        if (isEditMode && topic.id) await updateAgenda.mutateAsync({ id: topic.id, title: topic.title, description: topic.description, order: i + 1 });
+        else await createAgenda.mutateAsync({ meetingId, title: topic.title, description: topic.description || undefined, order: i + 1 });
       }
 
       const validRecs = recommendations.filter((r) => r.title.trim());
+      if (isEditMode) {
+        for (const savedRecommendation of existingMeetingData?.recommendations ?? []) {
+          if (!validRecs.some((recommendation) => recommendation.id === savedRecommendation.id)) await deleteRec.mutateAsync({ id: savedRecommendation.id });
+        }
+      }
       for (const rec of validRecs) {
-        await createRec.mutateAsync({ meetingId, title: rec.title, description: rec.description || undefined, assignee: rec.assignee || undefined, dueDate: rec.dueDate || undefined });
+        if (isEditMode && rec.id) await updateRec.mutateAsync({ id: rec.id, title: rec.title, description: rec.description, assignee: rec.assignee, dueDate: rec.dueDate || null });
+        else await createRec.mutateAsync({ meetingId, title: rec.title, description: rec.description || undefined, assignee: rec.assignee || undefined, dueDate: rec.dueDate || undefined });
       }
 
       const validIdeas = ideas.filter((i) => i.title.trim());
@@ -148,14 +197,15 @@ export default function NewMeeting() {
       }
 
       await utils.meetings.list.invalidate();
+      if (isEditMode) await utils.meetings.byId.invalidate({ id: meetingId });
       await utils.dashboard.stats.invalidate();
       await utils.ideas.list.invalidate();
-      toast.success("تم إنشاء الاجتماع بنجاح");
+      toast.success(isEditMode ? "تم حفظ تعديلات الاجتماع" : "تم إنشاء الاجتماع بنجاح");
       navigate(`/meetings/${meetingId}`);
     } catch (err) { toast.error("حدث خطأ أثناء الحفظ"); }
   };
 
-  const isLoading = createMeeting.isPending || saveAttendance.isPending || createAgenda.isPending || createRec.isPending || createIdea.isPending;
+  const isLoading = createMeeting.isPending || updateMeeting.isPending || saveAttendance.isPending || createAgenda.isPending || updateAgenda.isPending || deleteAgenda.isPending || createRec.isPending || updateRec.isPending || deleteRec.isPending || createIdea.isPending;
 
   const resetTimer = (duration = topicDurationMinutes) => {
     const validDuration = Math.min(120, Math.max(1, duration || 1));
@@ -230,7 +280,7 @@ export default function NewMeeting() {
       <div className="max-w-6xl mx-auto space-y-6 animate-fade-in-up">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center"><BookOpen size={20} className="text-primary" /></div>
-          <div><h1 className="text-2xl font-bold">اجتماع جديد</h1><p className="text-muted-foreground text-sm">أدخل بيانات الاجتماع</p></div>
+          <div><h1 className="text-2xl font-bold">{isEditMode ? "تعديل الاجتماع" : "اجتماع جديد"}</h1><p className="text-muted-foreground text-sm">{isEditMode ? "عدّل بيانات الاجتماع ومحاوره وحضوره وتوصياته" : "أدخل بيانات الاجتماع"}</p></div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
@@ -239,7 +289,7 @@ export default function NewMeeting() {
         <Card className="glass border-border/50">
           <CardHeader className="pb-3"><CardTitle className="text-base flex items-center gap-2"><Calendar size={16} className="text-primary" />بيانات الاجتماع</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div><Label>عنوان الاجتماع *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: اجتماع مجلس الإدارة الشهري" className="mt-1" /></div>
+            <div><Label htmlFor="meeting-title">عنوان الاجتماع *</Label><Input id="meeting-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: اجتماع مجلس الإدارة الشهري" className="mt-1" /></div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>نوع الاجتماع</Label>
@@ -248,12 +298,12 @@ export default function NewMeeting() {
                   <SelectContent>{["عادي", "طارئ", "دوري", "استثنائي"].map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div><Label>التاريخ *</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" /></div>
+              <div><Label htmlFor="meeting-date">التاريخ *</Label><Input id="meeting-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" /></div>
             </div>
             <div className="grid grid-cols-3 gap-4">
-              <div><Label>وقت البداية</Label><Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-1" /></div>
-              <div><Label>وقت النهاية</Label><Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="mt-1" /></div>
-              <div><Label>مقرر الاجتماع</Label><Input value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="اسم المقرر" className="mt-1" /></div>
+              <div><Label htmlFor="meeting-start-time">وقت البداية</Label><Input id="meeting-start-time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="mt-1" /></div>
+              <div><Label htmlFor="meeting-end-time">وقت النهاية</Label><Input id="meeting-end-time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="mt-1" /></div>
+              <div><Label htmlFor="meeting-secretary">مقرر الاجتماع</Label><Input id="meeting-secretary" value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="اسم المقرر" className="mt-1" /></div>
             </div>
           </CardContent>
         </Card>
@@ -420,9 +470,9 @@ export default function NewMeeting() {
 
         {/* Submit */}
         <div className="flex gap-3 justify-end pb-8">
-          <Button variant="outline" onClick={() => navigate("/meetings")}>إلغاء</Button>
+          <Button variant="outline" onClick={() => navigate(isEditMode ? `/meetings/${editingMeetingId}` : "/meetings")}>إلغاء</Button>
           <Button onClick={handleSubmit} disabled={isLoading} className="gap-2">
-            <Save size={16} />{isLoading ? "جاري الحفظ..." : "حفظ الاجتماع"}
+            <Save size={16} />{isLoading ? "جاري الحفظ..." : isEditMode ? "حفظ تعديلات الاجتماع" : "حفظ الاجتماع"}
           </Button>
         </div>
         </main>

@@ -52,16 +52,19 @@ vi.mock("@/lib/trpc", () => ({
     members: { list: { useQuery: () => ({ data: [] }) } },
     meetings: {
       create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
+      byId: { useQuery: () => ({ data: undefined, isLoading: false }) },
+      update: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
       saveAttendance: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
     },
-    agenda: { create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) } },
-    recommendations: { create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) } },
+    agenda: { create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) }, update: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) }, delete: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) } },
+    recommendations: { create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) }, update: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) }, delete: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) } },
     ideas: { create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) } },
   },
 }));
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/meetings/new", mocks.navigate],
+  useParams: () => ({}),
 }));
 
 vi.mock("sonner", () => ({
@@ -69,6 +72,7 @@ vi.mock("sonner", () => ({
     error: vi.fn(),
     success: vi.fn(),
     warning: mocks.toastWarning,
+    info: vi.fn(),
   },
 }));
 

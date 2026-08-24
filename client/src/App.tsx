@@ -26,6 +26,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/meetings" component={Meetings} />
       <Route path="/meetings/new" component={NewMeeting} />
+      <Route path="/meetings/:id/edit" component={NewMeeting} />
       <Route path="/meetings/:id" component={MeetingDetail} />
       <Route path="/recommendations" component={Recommendations} />
       <Route path="/recommendations/new" component={NewRecommendation} />

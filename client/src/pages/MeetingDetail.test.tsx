@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import MeetingDetail from "./MeetingDetail";
 
-const mocks = vi.hoisted(() => ({ meetingUpdate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ meetingUpdate: vi.fn(), navigate: vi.fn() }));
 const mutation = (mutate = vi.fn()) => ({ mutate, mutateAsync: vi.fn(), isPending: false });
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
@@ -13,6 +13,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
   useParams: () => ({ id: "60001" }),
+  useLocation: () => ["/meetings/60001", mocks.navigate],
 }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -29,18 +30,11 @@ vi.mock("@/lib/trpc", () => ({
 }));
 
 describe("MeetingDetail basic meeting editor", () => {
-  it("opens current meeting data and saves it through meetings.update", () => {
+  it("opens the unified meeting form when the edit button is clicked", () => {
     render(<MeetingDetail />);
 
     fireEvent.click(screen.getByRole("button", { name: "تعديل الاجتماع" }));
-    expect((screen.getByLabelText("عنوان الاجتماع") as HTMLInputElement).value).toBe("مبادرات الصيف");
-    expect((screen.getByLabelText("أمين الاجتماع") as HTMLInputElement).value).toBe("عبدالله ناصر");
 
-    fireEvent.change(screen.getByLabelText("عنوان الاجتماع"), { target: { value: "مبادرات الصيف المحدثة" } });
-    fireEvent.click(screen.getByRole("button", { name: "حفظ التعديلات" }));
-
-    expect(mocks.meetingUpdate).toHaveBeenCalledWith({
-      id: 60001, title: "مبادرات الصيف المحدثة", type: "دوري", date: "2026-06-09", startTime: "16:39", endTime: "18:33", secretary: "عبدالله ناصر", status: "مجدول",
-    });
+    expect(mocks.navigate).toHaveBeenCalledWith("/meetings/60001/edit");
   });
 });

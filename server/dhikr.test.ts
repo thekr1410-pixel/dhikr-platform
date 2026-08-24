@@ -7,23 +7,12 @@ import { isDeleteAllConfirmed } from "../client/src/lib/deletionConfirmation";
 import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
-import { toMeetingEditorDraft, toMeetingUpdateInput } from "../client/src/lib/meetingEditor";
 import { getMyWorkDestination, groupMyWork, isMyTasksTaskLocation, matchesMyWorkFilter, normalizeAssigneeName } from "../client/src/lib/myTasks";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
 
 describe("meeting tools", () => {
-  it("creates a complete editor draft from a meeting record", () => {
-    expect(toMeetingEditorDraft({ title: "اجتماع", type: "دوري", date: "2026-08-24T00:00:00.000Z", startTime: "09:00", endTime: "10:00", secretary: "عبدالله ناصر", status: "مجدول" }))
-      .toEqual({ title: "اجتماع", type: "دوري", date: "2026-08-24", startTime: "09:00", endTime: "10:00", secretary: "عبدالله ناصر", status: "مجدول" });
-  });
-
-  it("builds the exact meeting update request without changing its summary", () => {
-    expect(toMeetingUpdateInput(60001, { title: "  مبادرات محدثة  ", type: "دوري", date: "2026-08-24", startTime: "09:00", endTime: "", secretary: "  عبدالله ناصر  ", status: "منتهٍ" }))
-      .toEqual({ id: 60001, title: "مبادرات محدثة", type: "دوري", date: "2026-08-24", startTime: "09:00", endTime: undefined, secretary: "عبدالله ناصر", status: "منتهٍ" });
-  });
-
   it("formats the countdown safely for the meeting timer", () => {
     expect(formatMeetingCountdown(610)).toBe("10:10");
     expect(formatMeetingCountdown(-5)).toBe("00:00");

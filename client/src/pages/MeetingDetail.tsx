@@ -9,15 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
-import { toMeetingEditorDraft, toMeetingUpdateInput, type MeetingEditorDraft } from "@/lib/meetingEditor";
-import { MeetingDetailsEditor } from "@/components/MeetingDetailsEditor";
 import {
   ArrowLeft, BookOpen, Calendar, CheckCircle2, ChevronDown, ClipboardList,
   Clock, Download, Edit, FileText, Loader2, Plus, Save, Sparkles, Trash2, User, Users, X,
 } from "lucide-react";
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { exportToPDF, exportToWord } from "@/lib/exportMinutes";
 
 // ===== Attendance Section Component =====
@@ -254,13 +252,14 @@ const ALL_REC_STATUSES = ["لم يبدأ", "جاري التنفيذ", "منجز�
 export default function MeetingDetail() {
   const { id } = useParams<{ id: string }>();
   const meetingId = parseInt(id ?? "0");
+  const [, navigate] = useLocation();
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
 
   const { data, isLoading } = trpc.meetings.byId.useQuery({ id: meetingId });
 
   const updateMeeting = trpc.meetings.update.useMutation({
-    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.meetings.list.invalidate(); toast.success("تم الحفظ"); setEditingSummary(false); setEditingMeeting(false); },
+    onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.meetings.list.invalidate(); toast.success("تم الحفظ"); setEditingSummary(false); },
   });
   const createRec = trpc.recommendations.create.useMutation({
     onSuccess: () => { utils.meetings.byId.invalidate({ id: meetingId }); utils.dashboard.stats.invalidate(); toast.success("تمت إضافة التوصية"); setShowNewRec(false); setNewRecTitle(""); setNewRecAssignee(""); setNewRecDue(""); setNewRecDesc(""); },
@@ -282,8 +281,6 @@ export default function MeetingDetail() {
   });
 
   const [editingSummary, setEditingSummary] = useState(false);
-  const [editingMeeting, setEditingMeeting] = useState(false);
-  const [meetingDraft, setMeetingDraft] = useState<MeetingEditorDraft | null>(null);
   const [summary, setSummary] = useState("");
   const [showNewRec, setShowNewRec] = useState(false);
   const [newRecTitle, setNewRecTitle] = useState("");
@@ -356,19 +353,6 @@ export default function MeetingDetail() {
     }
   };
 
-  const openMeetingEditor = () => {
-    setMeetingDraft(toMeetingEditorDraft(meeting));
-    setEditingMeeting(true);
-  };
-
-  const saveMeetingDetails = () => {
-    if (!meetingDraft?.title.trim()) {
-      toast.error("يرجى إدخال عنوان الاجتماع");
-      return;
-    }
-    updateMeeting.mutate(toMeetingUpdateInput(meetingId, meetingDraft));
-  };
-
   return (
     <DhikrLayout>
       <div className="max-w-3xl mx-auto space-y-6 animate-fade-in-up">
@@ -380,7 +364,7 @@ export default function MeetingDetail() {
               <h1 className="text-xl font-bold">{meeting.title}</h1>
               {isAuthenticated && (
                 <div className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" onClick={openMeetingEditor} className="gap-1.5"><Edit size={14} />تعديل الاجتماع</Button>
+                  <Button size="sm" variant="outline" onClick={() => navigate(`/meetings/${meetingId}/edit`)} className="gap-1.5"><Edit size={14} />تعديل الاجتماع</Button>
                   <div className="relative shrink-0">
                     <Button
                       size="sm"
@@ -408,8 +392,6 @@ export default function MeetingDetail() {
             </div>
           </div>
         </div>
-
-        {editingMeeting && meetingDraft && <MeetingDetailsEditor draft={meetingDraft} isSaving={updateMeeting.isPending} onChange={setMeetingDraft} onCancel={() => setEditingMeeting(false)} onSave={saveMeetingDetails} />}
 
         {/* Attendance */}
         <AttendanceSection
