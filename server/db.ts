@@ -23,6 +23,7 @@ import {
   type InsertTaskEvidence,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { calculateDashboardWorkMetrics } from "./dashboardMetrics";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -304,6 +305,8 @@ export async function getDashboardStats() {
       achievementRate: 0,
       doneTasks: 0,
       inProgressTasks: 0,
+      totalTasks: 0,
+      totalWorkItems: 0,
       totalInProgress: 0,
       totalDone: 0,
     };
@@ -339,6 +342,7 @@ export async function getDashboardStats() {
     .select({ count: sql<number>`count(*)` })
     .from(tasks)
     .where(eq(tasks.status, "تم الإنجاز"));
+  const [tasksCount] = await db.select({ count: sql<number>`count(*)` }).from(tasks);
   const [inProgressTasksCount] = await db
     .select({ count: sql<number>`count(*)` })
     .from(tasks)
@@ -347,9 +351,17 @@ export async function getDashboardStats() {
   const total = Number(recsCount?.count ?? 0);
   const done = Number(doneCount?.count ?? 0);
   const doneTasksNum = Number(doneTasksCount?.count ?? 0);
+  const totalTasksNum = Number(tasksCount?.count ?? 0);
   const inProgressTasksNum = Number(inProgressTasksCount?.count ?? 0);
   const inProgressRecommendationsNum = Number(inProgressCount?.count ?? 0);
-  const achievementRate = total > 0 ? Math.round((done / total) * 100) : 0;
+  const workMetrics = calculateDashboardWorkMetrics({
+    totalRecommendations: total,
+    doneRecommendations: done,
+    totalTasks: totalTasksNum,
+    doneTasks: doneTasksNum,
+    inProgressRecommendations: inProgressRecommendationsNum,
+    inProgressTasks: inProgressTasksNum,
+  });
 
   return {
     totalMeetings: Number(meetingsCount?.count ?? 0),
@@ -357,14 +369,16 @@ export async function getDashboardStats() {
     doneRecommendations: done,
     inProgressRecommendations: inProgressRecommendationsNum,
     inProgressTasks: inProgressTasksNum,
-    totalInProgress: inProgressRecommendationsNum + inProgressTasksNum,
+    totalTasks: totalTasksNum,
+    totalInProgress: workMetrics.totalInProgress,
     lateRecommendations: Number(lateCount?.count ?? 0),
     cancelledRecommendations: Number(cancelledCount?.count ?? 0),
     waitingRecommendations: Number(waitingCount?.count ?? 0),
     totalEvidences: Number(evidencesCount?.count ?? 0) + Number(taskEvidencesCount?.count ?? 0),
-    achievementRate,
+    achievementRate: workMetrics.achievementRate,
     doneTasks: doneTasksNum,
-    totalDone: done + doneTasksNum,
+    totalDone: workMetrics.totalDone,
+    totalWorkItems: workMetrics.totalWorkItems,
   };
 }
 

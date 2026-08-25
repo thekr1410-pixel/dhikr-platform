@@ -176,7 +176,7 @@ export default function Home() {
                 </div>
                 <Progress value={stats.achievementRate} className="h-3" />
                 <p className="text-xs text-muted-foreground mt-2">
-                  {stats.doneRecommendations} توصية منجزة · {(stats as any).doneTasks ?? 0} مهمة منجزة · الإجمالي: {((stats as any).totalDone ?? 0)} إنجاز
+                  {stats.doneRecommendations} توصية منجزة · {(stats as any).doneTasks ?? 0} مهمة منجزة · الإجمالي: {((stats as any).totalDone ?? 0)} من {((stats as any).totalWorkItems ?? 0)} توصية ومهمة
                 </p>
               </div>
 

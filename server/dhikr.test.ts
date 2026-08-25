@@ -8,6 +8,7 @@ import { getUploadedEvidenceType } from "./evidenceType";
 import { isRecommendationAssignee, RECOMMENDATION_ASSIGNEES } from "../client/src/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "../client/src/lib/meetingTools";
 import { getMyWorkDestination, groupMyWork, isMyTasksTaskLocation, matchesMyWorkFilter, normalizeAssigneeName } from "../client/src/lib/myTasks";
+import { calculateDashboardWorkMetrics } from "./dashboardMetrics";
 import type { TrpcContext } from "./_core/context";
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
@@ -102,6 +103,22 @@ describe("auth.me", () => {
 });
 
 describe("dashboard.stats", () => {
+  it("calculates progress from all tasks and recommendations", () => {
+    const metrics = calculateDashboardWorkMetrics({
+      totalRecommendations: 11,
+      doneRecommendations: 5,
+      totalTasks: 56,
+      doneTasks: 51,
+      inProgressRecommendations: 6,
+      inProgressTasks: 5,
+    });
+
+    expect(metrics.totalInProgress).toBe(11);
+    expect(metrics.totalDone).toBe(56);
+    expect(metrics.totalWorkItems).toBe(67);
+    expect(metrics.achievementRate).toBe(84);
+  });
+
   it("returns stats object with required fields", async () => {
     const { ctx } = createPublicContext();
     const caller = appRouter.createCaller(ctx);
@@ -111,6 +128,8 @@ describe("dashboard.stats", () => {
     expect(stats).toHaveProperty("totalRecommendations");
     expect(stats).toHaveProperty("doneRecommendations");
     expect(stats).toHaveProperty("inProgressTasks");
+    expect(stats).toHaveProperty("totalTasks");
+    expect(stats).toHaveProperty("totalWorkItems");
     expect(stats).toHaveProperty("totalInProgress");
     expect(stats.totalInProgress).toBe(stats.inProgressRecommendations + stats.inProgressTasks);
     expect(stats).toHaveProperty("achievementRate");

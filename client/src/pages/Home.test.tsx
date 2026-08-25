@@ -19,18 +19,20 @@ vi.mock("@/lib/trpc", () => ({
           isLoading: false,
           data: {
             totalMeetings: 1,
-            totalRecommendations: 5,
-            doneRecommendations: 2,
-            inProgressRecommendations: 0,
+            totalRecommendations: 11,
+            doneRecommendations: 5,
+            inProgressRecommendations: 6,
             inProgressTasks: 5,
-            totalInProgress: 5,
+            totalTasks: 56,
+            totalInProgress: 11,
             lateRecommendations: 0,
             cancelledRecommendations: 0,
             waitingRecommendations: 0,
             totalEvidences: 0,
-            achievementRate: 40,
-            doneTasks: 3,
-            totalDone: 5,
+            achievementRate: 84,
+            doneTasks: 51,
+            totalDone: 56,
+            totalWorkItems: 67,
           },
         }),
       },
@@ -49,7 +51,9 @@ describe("Home dashboard counters", () => {
     render(<Home />);
 
     expect(screen.getByText("جاري التنفيذ")).toBeTruthy();
-    expect(within(screen.getByTestId("stat-card-جاري التنفيذ")).getByText("5")).toBeTruthy();
-    expect(screen.getByText("توصيات: 0 · مهام: 5")).toBeTruthy();
+    expect(within(screen.getByTestId("stat-card-جاري التنفيذ")).getByText("11")).toBeTruthy();
+    expect(screen.getByText("توصيات: 6 · مهام: 5")).toBeTruthy();
+    expect(screen.getByText("84%")).toBeTruthy();
+    expect(screen.getByText("5 توصية منجزة · 51 مهمة منجزة · الإجمالي: 56 من 67 توصية ومهمة")).toBeTruthy();
   });
 });
