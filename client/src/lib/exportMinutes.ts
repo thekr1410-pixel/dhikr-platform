@@ -1,4 +1,7 @@
-import { renderMinutesTemplatePages } from "./minutesTemplatePages";
+import {
+  AlignmentType, BorderStyle, Document, ImageRun, Packer, Paragraph,
+  Table, TableCell, TableRow, TextRun, WidthType,
+} from "docx";
 
 export interface MinutesData {
   meeting: {
@@ -14,17 +17,12 @@ export interface MinutesData {
   };
   attendance: { memberName: string; status: string; role?: string | null }[];
   agenda: { title: string; description?: string | null }[];
-  recommendations: {
-    title: string;
-    assignee?: string | null;
-    dueDate?: Date | string | null;
-    status: string;
-  }[];
+  recommendations: { title: string; assignee?: string | null; dueDate?: Date | string | null; status: string }[];
 }
 
-const TEMPLATE_PAGE_ONE = "/manus-storage/minutes-template-1_306d9e70.png";
-const TEMPLATE_PAGE_TWO = "/manus-storage/minutes-template-2_8112b4cb.png";
-const TEMPLATE_GOLD = "#8a7100";
+const PLATFORM_LOGO = "/manus-storage/dhikr-platform-logo_38b47890.webp";
+const ASSOCIATION_LOGO = "/manus-storage/dhikr-logo_8a42e3e4.webp";
+const TEAL = "#0f503c";
 
 function escapeHtml(value: string | number | null | undefined) {
   return String(value ?? "")
@@ -35,158 +33,95 @@ function escapeHtml(value: string | number | null | undefined) {
     .replace(/'/g, "&#039;");
 }
 
-function fmtDate(date: Date | string) {
-  return new Date(date).toLocaleDateString("ar-SA", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
-  });
+function formatDate(value: Date | string) {
+  return new Date(value).toLocaleDateString("ar-SA", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 }
 
-function formatRecommendation(recommendation: MinutesData["recommendations"][number]) {
-  const details = [
-    recommendation.assignee ? `المسؤول: ${recommendation.assignee}` : "",
-    recommendation.dueDate ? `تاريخ التسليم: ${new Date(recommendation.dueDate).toLocaleDateString("ar-SA")}` : "",
-  ].filter(Boolean);
-  return [recommendation.title, details.join(" — ")].filter(Boolean).join(". ");
+function recommendationDetails(item: MinutesData["recommendations"][number]) {
+  return [
+    item.assignee ? `المسؤول: ${item.assignee}` : "",
+    item.dueDate ? `تاريخ التسليم: ${new Date(item.dueDate).toLocaleDateString("ar-SA")}` : "",
+    `الحالة: ${item.status}`,
+  ].filter(Boolean).join(" — ");
 }
 
-function withoutListMarker(value: string) {
-  return value.replace(/^\s*\d+[\s.،-]*/, "").trim();
-}
-
-function buildRows(items: string[], emptyLabel: string) {
-  if (items.length === 0) return `<div class="template-empty">${escapeHtml(emptyLabel)}</div>`;
-  return `<ol>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>`;
-}
-
-/**
- * يبني محضراً من صفحتين فوق الكليشة المعتمدة. الخلفية لا تُعاد صياغتها؛
- * تُغطى البيانات النموذجية فقط ثم تُملأ بيانات الاجتماع الحالي في مواضعها.
- */
-export function buildMinutesTemplateHTML(data: MinutesData) {
+/** هوية محضر مدوّنة ذِكر الأولى قبل اعتماد كليشة الجمعية. */
+export function buildMinutesIdentityHTML(data: MinutesData) {
   const { meeting, attendance, agenda, recommendations } = data;
-  const meetingNumber = meeting.id ? String(meeting.id) : "—";
-  const agendaText = agenda.map((item) => [withoutListMarker(item.title), item.description].filter(Boolean).join(" — "));
-  const recommendationsText = recommendations.map(formatRecommendation);
-  const notes = meeting.summary?.trim() || "لا توجد ملاحظات مسجلة لهذا الاجتماع.";
-  const visibleAttendance = attendance.slice(0, 8);
+  const attendanceRows = attendance.length
+    ? attendance.map((person) => `<tr><td>${escapeHtml(person.status)}</td><td>${escapeHtml(person.memberName)}</td></tr>`).join("")
+    : `<tr><td colspan="2" class="empty">لا يوجد حضور مسجل</td></tr>`;
+  const list = (items: string[], empty: string) => items.length
+    ? `<ol>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>`
+    : `<p class="empty">${escapeHtml(empty)}</p>`;
+  const agendaItems = agenda.map((item) => [item.title, item.description].filter(Boolean).join(" — "));
+  const recommendationItems = recommendations.map((item) => `${item.title}. ${recommendationDetails(item)}`);
+  const time = meeting.startTime ? `${meeting.startTime}${meeting.endTime ? ` — ${meeting.endTime}` : ""}` : "—";
 
   return `
-    <section class="template-page template-page-one" aria-label="الصفحة الأولى من محضر الاجتماع">
-      <div class="meeting-field field-type">${escapeHtml(meeting.type || "—")}</div>
-      <div class="meeting-field field-number">${escapeHtml(meetingNumber)}</div>
-      <div class="meeting-field field-date">${escapeHtml(`${fmtDate(meeting.date)}${meeting.startTime ? ` — ${meeting.startTime}${meeting.endTime ? ` إلى ${meeting.endTime}` : ""}` : ""}`)}</div>
-      <div class="meeting-field field-title">${escapeHtml(meeting.title)}</div>
-      <div class="meeting-field field-secretary">${escapeHtml(meeting.secretary || "—")}</div>
+    <article class="minutes" dir="rtl">
+      <header class="minutes-header">
+        <img class="platform-logo" src="${PLATFORM_LOGO}" alt="شعار مدوّنة ذِكر" />
+        <div class="header-copy">
+          <h1>محضر اجتماع</h1>
+          <p>مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه</p>
+          <span>جمعية ذِكر لتحفيظ القرآن الكريم</span>
+        </div>
+        <img class="association-logo" src="${ASSOCIATION_LOGO}" alt="شعار الجمعية" />
+      </header>
 
-      <div class="template-content agenda-content">${buildRows(agendaText, "لا توجد محاور مسجلة.")}</div>
-      <div class="template-content results-content">${buildRows(recommendationsText, "لا توجد توصيات مسجلة.")}</div>
-      <div class="template-content notes-content">${escapeHtml(notes)}</div>
-    </section>
+      <section>
+        <h2>بيانات الاجتماع</h2>
+        <dl class="meeting-data">
+          <div><dt>الاجتماع</dt><dd>${escapeHtml(meeting.title)}</dd></div>
+          <div><dt>التاريخ</dt><dd>${escapeHtml(formatDate(meeting.date))}</dd></div>
+          <div><dt>الوقت</dt><dd>${escapeHtml(time)}</dd></div>
+          ${meeting.secretary ? `<div><dt>المقرر</dt><dd>${escapeHtml(meeting.secretary)}</dd></div>` : ""}
+          <div><dt>النوع والحالة</dt><dd>${escapeHtml(`${meeting.type} — ${meeting.status}`)}</dd></div>
+        </dl>
+      </section>
 
-    <section class="template-page template-page-two" aria-label="الصفحة الثانية من محضر الاجتماع">
-      <div class="attendance-table">
-        ${visibleAttendance.length > 0 ? visibleAttendance.map((attendee, index) => `
-          <div class="attendance-row">
-            <span class="attendance-index">${index + 1}</span>
-            <span class="attendance-name">${escapeHtml(attendee.memberName)}</span>
-            <span class="attendance-role">${escapeHtml(attendee.role || `حالة الحضور: ${attendee.status}`)}</span>
-            <span class="attendance-signature"></span>
-          </div>
-        `).join("") : `<div class="attendance-empty">لا يوجد حضور مسجل</div>`}
-      </div>
-      ${attendance.length > visibleAttendance.length ? `<div class="attendance-overflow">يتابع سجل الحضور: ${attendance.slice(visibleAttendance.length).map((attendee) => escapeHtml(attendee.memberName)).join("، ")}</div>` : ""}
-    </section>
-  `;
+      <section>
+        <h2>الحضور <span>(${attendance.filter((person) => person.status === "حاضر").length}/${attendance.length})</span></h2>
+        <table><thead><tr><th>الاسم</th><th>الحالة</th></tr></thead><tbody>${attendanceRows}</tbody></table>
+      </section>
+
+      <section><h2>محاور الاجتماع</h2>${list(agendaItems, "لا توجد محاور مسجلة")}</section>
+      <section><h2>التوصيات</h2>${list(recommendationItems, "لا توجد توصيات مسجلة")}</section>
+      <section><h2>ملخص الاجتماع</h2><p class="summary">${escapeHtml(meeting.summary?.trim() || "لا توجد ملاحظات مسجلة لهذا الاجتماع.")}</p></section>
+      <footer><span>مدوّنة ذِكر — dhikrplat.xyz</span><span>تاريخ الطباعة: ${escapeHtml(new Date().toLocaleDateString("ar-SA"))}</span></footer>
+    </article>`;
 }
 
-function minutesDocumentStyles(pageOneUrl = TEMPLATE_PAGE_ONE, pageTwoUrl = TEMPLATE_PAGE_TWO) {
+function identityStyles() {
   return `
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap');
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; background: #fff; direction: rtl; }
-    body { font-family: "Cairo", Tahoma, Arial, sans-serif; color: #262626; }
-    .template-page {
-      position: relative;
-      width: 794px;
-      height: 1123px;
-      overflow: hidden;
-      page-break-after: always;
-      break-after: page;
-      background-color: #fff;
-      background-repeat: no-repeat;
-      background-position: center;
-      background-size: 100% 100%;
-    }
-    .template-page-one { background-image: url('${pageOneUrl}'); }
-    .template-page-two { background-image: url('${pageTwoUrl}'); page-break-after: auto; break-after: auto; }
-    .meeting-field, .template-content, .attendance-table, .attendance-overflow {
-      position: absolute;
-      direction: rtl;
-      text-align: right;
-      background: rgba(255, 255, 255, 0.97);
-    }
-    .meeting-field {
-      right: 190px;
-      width: 565px;
-      height: 28px;
-      padding: 2px 10px;
-      font-size: 11px;
-      line-height: 23px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .field-type { top: 206px; }
-    .field-number { top: 239px; }
-    .field-date { top: 272px; }
-    .field-title { top: 305px; }
-    .field-secretary { top: 338px; }
-    .template-content { right: 36px; left: 36px; font-size: 11px; line-height: 1.9; }
-    .template-content ol { margin: 0; padding: 0 25px 0 0; }
-    .template-content li { margin: 0 0 3px; }
-    .template-empty { color: #6b7280; text-align: center; padding-top: 5px; }
-    .agenda-content { top: 385px; height: 96px; padding: 3px 12px; }
-    .results-content { top: 535px; height: 150px; padding: 3px 12px; }
-    .notes-content { top: 763px; height: 80px; padding: 7px 14px; white-space: pre-wrap; }
-    .attendance-table { top: 208px; right: 36px; left: 36px; min-height: 130px; background: rgba(255, 255, 255, 0.98); }
-    .attendance-row { display: grid; grid-template-columns: 50px 255px 240px 1fr; min-height: 29px; border-bottom: 1px solid #c9c9c9; font-size: 10px; }
-    .attendance-row > span { display: flex; align-items: center; padding: 3px 7px; border-left: 1px solid #c9c9c9; }
-    .attendance-index { justify-content: center; }
-    .attendance-signature { border-left: 0 !important; }
-    .attendance-empty { padding: 22px; text-align: center; font-size: 11px; color: #6b7280; }
-    .attendance-overflow { top: 360px; right: 44px; left: 44px; font-size: 9px; color: ${TEMPLATE_GOLD}; padding: 4px 8px; }
-    @page { size: A4; margin: 0; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    body { font-family: Cairo, Tahoma, Arial, sans-serif; color: #18241f; }
+    .minutes { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 0 15mm 15mm; }
+    .minutes-header { margin: 0 -15mm 12mm; min-height: 46mm; padding: 7mm 15mm; background: ${TEAL}; color: #fff; display: grid; grid-template-columns: 35mm 1fr 35mm; align-items: center; gap: 5mm; text-align: center; }
+    .minutes-header img { max-width: 31mm; max-height: 31mm; object-fit: contain; background: rgba(255,255,255,.94); border-radius: 4mm; padding: 2mm; }
+    .platform-logo { justify-self: end; } .association-logo { justify-self: start; }
+    .header-copy h1 { margin: 0 0 1mm; font-size: 21pt; line-height: 1.25; }
+    .header-copy p { margin: 0 0 1mm; font-size: 10pt; font-weight: 600; } .header-copy span { font-size: 8.5pt; opacity: .88; }
+    section { margin: 0 0 7mm; break-inside: avoid; } h2 { margin: 0 0 3mm; padding: 2.3mm 4mm; background: ${TEAL}; color: #fff; border-radius: 2mm; font-size: 12pt; } h2 span { font-size: 9pt; font-weight: 500; }
+    .meeting-data { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; } .meeting-data div { display: grid; grid-template-columns: 29mm 1fr; border: 1px solid #d4ddd8; border-radius: 1.5mm; overflow: hidden; } dt { padding: 2mm 3mm; background: #edf4f0; font-weight: 700; font-size: 9.5pt; } dd { margin: 0; padding: 2mm 3mm; font-size: 9.5pt; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.5pt; } th, td { border: 1px solid #d4ddd8; padding: 2.2mm 3mm; text-align: right; } th { background: #edf4f0; color: ${TEAL}; font-weight: 700; } td:first-child, th:first-child { width: 72%; } .empty { color: #68746d; text-align: center; }
+    ol { margin: 0; padding: 0 7mm 0 0; } li { padding: 1.2mm 0; line-height: 1.8; font-size: 10pt; } .summary { margin: 0; padding: 3mm 4mm; min-height: 18mm; border: 1px solid #d4ddd8; border-radius: 2mm; white-space: pre-wrap; font-size: 10pt; line-height: 1.9; }
+    footer { margin-top: 12mm; padding-top: 3mm; border-top: 1px solid #d4ddd8; display: flex; justify-content: space-between; color: #65736b; font-size: 8pt; }
+    @page { size: A4; margin: 0; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .minutes { margin: 0; } }
   `;
 }
 
-export function buildMinutesPrintableDocument(data: MinutesData, pageOneUrl = TEMPLATE_PAGE_ONE, pageTwoUrl = TEMPLATE_PAGE_TWO) {
-  return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8" /><title>محضر-${escapeHtml(data.meeting.title)}</title><style>${minutesDocumentStyles(pageOneUrl, pageTwoUrl)}</style></head><body>${buildMinutesTemplateHTML(data)}</body></html>`;
-}
-
-async function assetToArrayBuffer(url: string) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("تعذر تحميل خلفية الكليشة");
-  return response.arrayBuffer();
-}
-
-async function assetToDataUrl(url: string) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("تعذر تحميل خلفية الكليشة");
-  const blob = await response.blob();
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("تعذر تجهيز خلفية الكليشة"));
-    reader.readAsDataURL(blob);
-  });
+export function buildMinutesIdentityPrintableDocument(data: MinutesData, origin = window.location.origin) {
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" /><base href="${origin}/" /><title>محضر-${escapeHtml(data.meeting.title)}</title><style>${identityStyles()}</style></head><body>${buildMinutesIdentityHTML(data)}</body></html>`;
 }
 
 export async function exportToPDF(data: MinutesData) {
-  const printWindow = window.open("", "_blank", "width=900,height=700");
+  const printWindow = window.open("", "_blank", "width=980,height=760");
   if (!printWindow) throw new Error("يرجى السماح بالنوافذ المنبثقة لتصدير PDF");
-
-  printWindow.document.write(buildMinutesPrintableDocument(data));
+  printWindow.document.write(buildMinutesIdentityPrintableDocument(data));
   printWindow.document.close();
   await new Promise((resolve) => setTimeout(resolve, 900));
   await printWindow.document.fonts?.ready;
@@ -194,130 +129,45 @@ export async function exportToPDF(data: MinutesData) {
   printWindow.print();
 }
 
-/** ينشئ ملف DOCX أصلياً مع الكليشة كصورة خلفية وخط Cairo ومحتوى قابل للتعديل. */
-export async function buildMinutesWordBlob(data: MinutesData, pageOne: ArrayBuffer, pageTwo: ArrayBuffer) {
-  const {
-    AlignmentType, Document, Header, HorizontalPositionAlign, HorizontalPositionRelativeFrom,
-    ImageRun, Packer, Paragraph, SectionType, Table, TableCell, TableRow, TextRun,
-    TextWrappingType, VerticalPositionAlign, VerticalPositionRelativeFrom, WidthType,
-  } = await import("docx");
+async function fetchImage(url: string) {
+  try { const response = await fetch(url); return response.ok ? await response.arrayBuffer() : null; } catch { return null; }
+}
 
-  const pageWidth = 11906;
-  const pageHeight = 16838;
-  const noBorder = { style: "nil" as any, size: 0, color: "FFFFFF" };
-  const paragraph = (text = "", options: { bold?: boolean; size?: number; before?: number; after?: number; alignment?: typeof AlignmentType[keyof typeof AlignmentType] } = {}) => new Paragraph({
-    children: text ? [new TextRun({ text, bold: options.bold, size: options.size ?? 18, font: "Cairo" })] : [],
-    alignment: options.alignment ?? AlignmentType.RIGHT,
-    spacing: { before: options.before ?? 0, after: options.after ?? 50 },
-  });
-  const transparentCell = (text: string, width: number, bold = false) => new TableCell({
-    width: { size: width, type: WidthType.DXA },
-    borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
-    children: [paragraph(text, { bold, size: 17, after: 0 })],
-  });
-  const templateHeader = (image: ArrayBuffer) => new Header({
-    children: [new Paragraph({
-      children: [new ImageRun({
-        data: image,
-        type: "png" as any,
-        transformation: { width: 595, height: 842 },
-        floating: {
-          horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, align: HorizontalPositionAlign.LEFT },
-          verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, align: VerticalPositionAlign.TOP },
-          behindDocument: true,
-          allowOverlap: true,
-          wrap: { type: TextWrappingType.NONE },
-        },
-      })],
-      spacing: { after: 0 },
-    })],
-  });
-
-  const { meeting, attendance, agenda, recommendations } = data;
-  const meetingRows = [
-    ["نوع الاجتماع", meeting.type || "—"],
-    ["رقم الاجتماع", meeting.id ? String(meeting.id) : "—"],
-    ["تاريخ الاجتماع", `${fmtDate(meeting.date)}${meeting.startTime ? ` — ${meeting.startTime}${meeting.endTime ? ` إلى ${meeting.endTime}` : ""}` : ""}`],
-    ["عنوان الاجتماع", meeting.title],
-    ["مقرر الاجتماع", meeting.secretary || "—"],
-  ];
-  const meetingTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder, insideHorizontal: noBorder, insideVertical: noBorder },
-    rows: meetingRows.map(([label, value]) => new TableRow({ children: [transparentCell(label, 2100, true), transparentCell(value, 7800)] })),
-  });
-  const numbered = (items: string[]) => items.length ? items.map((item, index) => paragraph(`${index + 1}. ${item}`, { size: 17, after: 30 })) : [paragraph("لا توجد بيانات مسجلة.", { size: 17 })];
-  const agendaText = agenda.map((item) => [withoutListMarker(item.title), item.description].filter(Boolean).join(" — "));
-  const recommendationText = recommendations.map(formatRecommendation);
-
-  const attendanceRows = attendance.length ? attendance.map((attendee, index) => new TableRow({ children: [
-    transparentCell(String(index + 1), 500),
-    transparentCell(attendee.memberName, 3900),
-    transparentCell(attendee.role || `حالة الحضور: ${attendee.status}`, 3400),
-    transparentCell("", 2100),
-  ] })) : [new TableRow({ children: [transparentCell("", 500), transparentCell("لا يوجد حضور مسجل", 3900), transparentCell("", 3400), transparentCell("", 2100)] })];
-  const attendanceTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder, insideHorizontal: noBorder, insideVertical: noBorder },
-    rows: attendanceRows,
-  });
-
-  const wordDocument = new Document({
-    sections: [
-      {
-        properties: { page: { size: { width: pageWidth, height: pageHeight }, margin: { top: 0, bottom: 0, left: 540, right: 540 } } },
-        headers: { default: templateHeader(pageOne) },
-        children: [
-          paragraph("", { before: 2000, after: 0 }),
-          meetingTable,
-          paragraph("", { before: 550, after: 0 }),
-          ...numbered(agendaText),
-          paragraph("", { before: 550, after: 0 }),
-          ...numbered(recommendationText),
-          paragraph("", { before: 520, after: 0 }),
-          paragraph(meeting.summary?.trim() || "لا توجد ملاحظات مسجلة لهذا الاجتماع.", { size: 17 }),
-        ],
-      },
-      {
-        properties: { type: SectionType.NEXT_PAGE, page: { size: { width: pageWidth, height: pageHeight }, margin: { top: 0, bottom: 0, left: 540, right: 540 } } },
-        headers: { default: templateHeader(pageTwo) },
-        children: [paragraph("", { before: 1700, after: 0 }), attendanceTable],
-      },
-    ],
-  });
-
+export async function buildMinutesIdentityWordBlob(data: MinutesData, platformLogo: ArrayBuffer | null, associationLogo: ArrayBuffer | null) {
+  const heading = (text: string) => new Paragraph({ children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 22, font: "Cairo" })], shading: { fill: "0F503C", type: "clear" as any }, alignment: AlignmentType.RIGHT, spacing: { before: 180, after: 80 } });
+  const body = (text: string, bold = false) => new Paragraph({ children: [new TextRun({ text, bold, size: 19, font: "Cairo" })], alignment: AlignmentType.RIGHT, spacing: { after: 45 } });
+  const divider = () => new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 1, color: "D4DDD8" } }, spacing: { before: 80, after: 80 }, children: [] });
+  const children: (Paragraph | Table)[] = [];
+  const logos: ImageRun[] = [];
+  if (platformLogo) logos.push(new ImageRun({ data: platformLogo, type: "webp" as any, transformation: { width: 96, height: 50 } }));
+  if (associationLogo) logos.push(new ImageRun({ data: associationLogo, type: "webp" as any, transformation: { width: 52, height: 50 } }));
+  if (logos.length) children.push(new Paragraph({ children: logos, alignment: AlignmentType.CENTER, spacing: { after: 80 } }));
+  children.push(new Paragraph({ children: [new TextRun({ text: "محضر اجتماع", bold: true, size: 32, color: "0F503C", font: "Cairo" })], alignment: AlignmentType.CENTER, spacing: { after: 45 } }));
+  children.push(new Paragraph({ children: [new TextRun({ text: "مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه", size: 17, color: "52645b", font: "Cairo" })], alignment: AlignmentType.CENTER, spacing: { after: 150 } }));
+  children.push(heading("بيانات الاجتماع"));
+  children.push(body(`الاجتماع: ${data.meeting.title}`, true));
+  children.push(body(`التاريخ: ${formatDate(data.meeting.date)}`));
+  if (data.meeting.startTime) children.push(body(`الوقت: ${data.meeting.startTime}${data.meeting.endTime ? ` — ${data.meeting.endTime}` : ""}`));
+  if (data.meeting.secretary) children.push(body(`المقرر: ${data.meeting.secretary}`));
+  children.push(body(`النوع: ${data.meeting.type} — الحالة: ${data.meeting.status}`));
+  children.push(divider());
+  children.push(heading(`الحضور (${data.attendance.filter((person) => person.status === "حاضر").length}/${data.attendance.length})`));
+  children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+    new TableRow({ children: [new TableCell({ shading: { fill: "EDF4F0", type: "clear" as any }, children: [body("الاسم", true)] }), new TableCell({ shading: { fill: "EDF4F0", type: "clear" as any }, children: [body("الحالة", true)] })] }),
+    ...data.attendance.map((person) => new TableRow({ children: [new TableCell({ children: [body(person.memberName)] }), new TableCell({ children: [body(person.status)] })] })),
+  ] }));
+  if (data.agenda.length) { children.push(heading("محاور الاجتماع")); data.agenda.forEach((item, index) => { children.push(body(`${index + 1}. ${item.title}`, true)); if (item.description) children.push(body(item.description)); }); }
+  if (data.recommendations.length) { children.push(heading("التوصيات")); data.recommendations.forEach((item, index) => children.push(body(`${index + 1}. ${item.title} — ${recommendationDetails(item)}`))); }
+  children.push(heading("ملخص الاجتماع")); children.push(body(data.meeting.summary?.trim() || "لا توجد ملاحظات مسجلة لهذا الاجتماع."));
+  children.push(divider()); children.push(new Paragraph({ children: [new TextRun({ text: `مدوّنة ذِكر — dhikrplat.xyz | تاريخ الطباعة: ${new Date().toLocaleDateString("ar-SA")}`, size: 15, color: "65736B", font: "Cairo" })], alignment: AlignmentType.CENTER, spacing: { before: 180 } }));
+  const wordDocument = new Document({ sections: [{ properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } }, children }] });
   return Packer.toBlob(wordDocument);
 }
 
-export async function buildMinutesVisualWordBlob(pageOneImage: ArrayBuffer, pageTwoImage: ArrayBuffer) {
-  const { AlignmentType, Document, ImageRun, Packer, Paragraph, SectionType } = await import("docx");
-  const page = (image: ArrayBuffer, nextPage = false) => ({
-    properties: {
-      ...(nextPage ? { type: SectionType.NEXT_PAGE } : {}),
-      page: { size: { width: 11906, height: 16838 }, margin: { top: 0, bottom: 0, left: 0, right: 0 } },
-    },
-    children: [new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 0 },
-      children: [new ImageRun({ data: image, type: "png" as any, transformation: { width: 794, height: 1123 } })],
-    })],
-  });
-  const wordDocument = new Document({ sections: [page(pageOneImage), page(pageTwoImage, true)] });
-  return Packer.toBlob(wordDocument);
-}
-
-/** يحفظ DOCX أصلياً مع الكليشة كصورة خلفية وخط Cairo ومحتوى قابل للتعديل. */
 export async function exportToWord(data: MinutesData) {
-  const [pageOneDataUrl, pageTwoDataUrl] = await Promise.all([
-    assetToDataUrl(TEMPLATE_PAGE_ONE),
-    assetToDataUrl(TEMPLATE_PAGE_TWO),
-  ]);
-  const [pageOneImage, pageTwoImage] = await renderMinutesTemplatePages(data, pageOneDataUrl, pageTwoDataUrl);
-  const blob = await buildMinutesVisualWordBlob(pageOneImage, pageTwoImage);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
+  const [platformLogo, associationLogo] = await Promise.all([fetchImage(PLATFORM_LOGO), fetchImage(ASSOCIATION_LOGO)]);
+  const blob = await buildMinutesIdentityWordBlob(data, platformLogo, associationLogo);
+  const url = URL.createObjectURL(blob); const link = window.document.createElement("a"); link.href = url;
   link.download = `محضر-${data.meeting.title}-${new Date(data.meeting.date).toLocaleDateString("ar-SA").replace(/\//g, "-")}.docx`;
-  link.click();
-  URL.revokeObjectURL(url);
+  link.click(); URL.revokeObjectURL(url);
 }

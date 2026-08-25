@@ -1,55 +1,59 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildMinutesTemplateHTML, buildMinutesVisualWordBlob } from "./exportMinutes";
-import { buildMinutesTemplateSvg } from "./minutesTemplatePages";
+import { buildMinutesIdentityHTML, exportToWord } from "./exportMinutes";
 
-describe("minutes template export", () => {
-  it("maps meeting data to the fixed minutes template sections without altering the labels", () => {
-    const html = buildMinutesTemplateHTML({
-      meeting: { id: 60001, title: "اجتماع اللجنة التعليمية", date: "2026-06-09", startTime: "16:39", endTime: "18:33", secretary: "عبدالله ناصر", type: "دوري", status: "مجدول", summary: "اعتماد خطة الفصل الدراسي." },
-      attendance: [{ memberName: "فارس العمري", status: "حاضر" }],
-      agenda: [{ title: "اعتماد المبادرات الصيفية", description: "مناقشة التنفيذ" }],
-      recommendations: [{ title: "متابعة التنفيذ", assignee: "عبدالله زاهر", dueDate: "2026-06-20", status: "جاري التنفيذ" }],
-    });
+describe("هوية محضر مدوّنة ذِكر الأولى", () => {
+  const sampleData = {
+    meeting: { id: 60001, title: "مبادرات الصيف", date: "2026-06-09", startTime: "16:39", endTime: "18:33", secretary: "عبدالله ناصر", type: "دوري", status: "مجدول", summary: "اعتماد خطة المبادرات." },
+    attendance: [{ memberName: "فارس سعد العمري", status: "حاضر" }],
+    agenda: [{ title: "اعتماد المبادرات الصيفية", description: "مناقشة خطة التنفيذ" }],
+    recommendations: [{ title: "متابعة التنفيذ", assignee: "عبدالله زاهر", dueDate: "2026-06-20", status: "جاري التنفيذ" }],
+  };
 
-    expect(html).toContain("template-page-one");
-    expect(html).toContain("template-page-two");
-    expect(html).toContain("اجتماع اللجنة التعليمية");
-    expect(html).toContain("اعتماد المبادرات الصيفية — مناقشة التنفيذ");
-    expect(html).toContain("متابعة التنفيذ. المسؤول: عبدالله زاهر");
-    expect(html).toContain("فارس العمري");
-    expect(html).toContain("اعتماد خطة الفصل الدراسي.");
+  it("uses the original Modawwanat Dhikr heading and logos", () => {
+    const html = buildMinutesIdentityHTML(sampleData);
+
+    expect(html).toContain("مدوّنة ذِكر — منظومة متكاملة لصناعة الإنجاز المؤسسي ومتابعته وتوثيقه");
+    expect(html).toContain("dhikr-platform-logo_38b47890.webp");
+    expect(html).toContain("dhikr-logo_8a42e3e4.webp");
+    expect(html).toContain("بيانات الاجتماع");
   });
 
-  it("escapes meeting content before placing it inside the template", () => {
-    const html = buildMinutesTemplateHTML({
-      meeting: { title: "<script>alert(1)</script>", date: "2026-06-09", type: "عادي", status: "مجدول" },
-      attendance: [], agenda: [], recommendations: [],
-    });
+  it("maps meeting, attendance, agenda, recommendations, and summary to the original identity", () => {
+    const html = buildMinutesIdentityHTML(sampleData);
+
+    expect(html).toContain("مبادرات الصيف");
+    expect(html).toContain("فارس سعد العمري");
+    expect(html).toContain("اعتماد المبادرات الصيفية — مناقشة خطة التنفيذ");
+    expect(html).toContain("متابعة التنفيذ. المسؤول: عبدالله زاهر");
+    expect(html).toContain("اعتماد خطة المبادرات.");
+  });
+
+  it("escapes dynamic meeting content before adding it to the minutes", () => {
+    const html = buildMinutesIdentityHTML({ ...sampleData, meeting: { ...sampleData.meeting, title: "<script>alert(1)</script>" } });
 
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).not.toContain("<script>alert(1)</script>");
   });
 
-  it("places meeting, agenda, recommendations, and attendance inside both Word template pages", () => {
-    const pages = buildMinutesTemplateSvg({
-      meeting: { id: 60001, title: "مبادرات الصيف", date: "2026-06-09", startTime: "16:39", endTime: "18:33", secretary: "عبدالله ناصر", type: "دوري", status: "مجدول", summary: "متابعة التنفيذ." },
-      attendance: [{ memberName: "فارس سعد العمري", status: "حاضر" }],
-      agenda: [{ title: "1. اعتماد المبادرات الصيفية" }],
-      recommendations: [{ title: "متابعة التنفيذ", assignee: "عبدالله زاهر", status: "جاري التنفيذ" }],
-    }, "data:image/png;base64,page1", "data:image/png;base64,page2");
+  it("creates an original Word document carrying the first identity", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new Uint8Array([82, 73, 70, 70]).buffer });
+    const objectUrl = vi.fn((blob: Blob) => {
+      expect(blob.size).toBeGreaterThan(0);
+      return "blob:minutes";
+    });
+    const revokeUrl = vi.fn();
+    const clickMock = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", { createObjectURL: objectUrl, revokeObjectURL: revokeUrl });
 
-    expect(pages.pageOne).toContain("data:image/png;base64,page1");
-    expect(pages.pageOne).toContain("مبادرات الصيف");
-    expect(pages.pageOne).toContain("اعتماد المبادرات الصيفية");
-    expect(pages.pageOne).toContain("متابعة التنفيذ");
-    expect(pages.pageTwo).toContain("data:image/png;base64,page2");
-    expect(pages.pageTwo).toContain("فارس سعد العمري");
-  });
-
-  it("embeds both rendered template pages in an original DOCX file", async () => {
-    const pngPage = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]).buffer;
-    const generatedWordBlob = await buildMinutesVisualWordBlob(pngPage, pngPage);
-
-    expect(generatedWordBlob.size).toBeGreaterThan(0);
+    try {
+      await exportToWord(sampleData);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(objectUrl).toHaveBeenCalledTimes(1);
+      expect(revokeUrl).toHaveBeenCalledWith("blob:minutes");
+    } finally {
+      vi.unstubAllGlobals();
+      clickMock.mockRestore();
+    }
   });
 });
