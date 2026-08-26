@@ -2,11 +2,13 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NewMeeting from "./NewMeeting";
+import { NEW_MEETING_DRAFT_KEY } from "@/lib/meetingDraft";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toastWarning: vi.fn(),
   oscillatorStart: vi.fn(),
+  createMeeting: vi.fn(async () => ({ insertId: 987 })),
 }));
 
 const originalAudioContext = window.AudioContext;
@@ -51,7 +53,7 @@ vi.mock("@/lib/trpc", () => ({
     }),
     members: { list: { useQuery: () => ({ data: [] }) } },
     meetings: {
-      create: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
+      create: { useMutation: () => ({ isPending: false, mutateAsync: mocks.createMeeting }) },
       byId: { useQuery: () => ({ data: undefined, isLoading: false }) },
       update: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
       saveAttendance: { useMutation: () => ({ isPending: false, mutateAsync: vi.fn() }) },
@@ -81,13 +83,17 @@ describe("NewMeeting meeting tools", () => {
     vi.useFakeTimers();
     mocks.toastWarning.mockClear();
     mocks.oscillatorStart.mockClear();
+    mocks.createMeeting.mockClear();
     Object.defineProperty(window, "AudioContext", { configurable: true, value: MockAudioContext });
+    window.localStorage.clear();
+    mocks.navigate.mockClear();
   });
 
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
     Object.defineProperty(window, "AudioContext", { configurable: true, value: originalAudioContext });
+    window.localStorage.clear();
   });
 
   it("runs the timer, signals a time overrun, tracks completed topics, and mirrors notes live", async () => {
@@ -139,5 +145,45 @@ describe("NewMeeting meeting tools", () => {
 
     expect(screen.getByText(/تجاوز المحور الوقت المحدد/)).toBeTruthy();
     expect(mocks.oscillatorStart).not.toHaveBeenCalled();
+  });
+
+  it("autosaves and restores the meeting draft until the user explicitly cancels it", async () => {
+    const confirmMock = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const firstRender = render(<NewMeeting />);
+
+    fireEvent.change(screen.getByLabelText("عنوان الاجتماع *"), { target: { value: "اجتماع اللجنة التعليمية" } });
+    fireEvent.change(screen.getByPlaceholderText("عنوان المحور"), { target: { value: "مراجعة البرامج" } });
+    fireEvent.click(screen.getByRole("button", { name: "إضافة توصية" }));
+    fireEvent.change(screen.getByPlaceholderText("عنوان التوصية *"), { target: { value: "اعتماد الخطة" } });
+
+    expect(window.localStorage.getItem(NEW_MEETING_DRAFT_KEY)).toContain("اجتماع اللجنة التعليمية");
+    firstRender.unmount();
+
+    render(<NewMeeting />);
+    expect(screen.getByDisplayValue("اجتماع اللجنة التعليمية")).toBeTruthy();
+    expect(screen.getByDisplayValue("مراجعة البرامج")).toBeTruthy();
+    expect(screen.getByDisplayValue("اعتماد الخطة")).toBeTruthy();
+    expect(screen.getByText("مسودتك محفوظة تلقائياً على هذا الجهاز")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "إلغاء المسودة" }));
+    expect(confirmMock).toHaveBeenCalled();
+    expect(window.localStorage.getItem(NEW_MEETING_DRAFT_KEY)).toBeNull();
+    expect(mocks.navigate).toHaveBeenCalledWith("/meetings");
+    confirmMock.mockRestore();
+  });
+
+  it("clears the local draft only after the meeting is saved successfully", async () => {
+    render(<NewMeeting />);
+
+    fireEvent.change(screen.getByLabelText("عنوان الاجتماع *"), { target: { value: "اجتماع الحفظ الآمن" } });
+    fireEvent.change(screen.getByLabelText("التاريخ *"), { target: { value: "2026-08-25" } });
+    expect(window.localStorage.getItem(NEW_MEETING_DRAFT_KEY)).toContain("اجتماع الحفظ الآمن");
+
+    fireEvent.click(screen.getByRole("button", { name: "حفظ الاجتماع" }));
+    await act(async () => undefined);
+
+    expect(mocks.createMeeting).toHaveBeenCalledWith(expect.objectContaining({ title: "اجتماع الحفظ الآمن", date: "2026-08-25" }));
+    expect(window.localStorage.getItem(NEW_MEETING_DRAFT_KEY)).toBeNull();
+    expect(mocks.navigate).toHaveBeenCalledWith("/meetings/987");
   });
 });

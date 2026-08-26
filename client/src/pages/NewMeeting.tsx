@@ -14,6 +14,7 @@ import { useLocation, useParams } from "wouter";
 import { getLoginUrl } from "@/const";
 import { RECOMMENDATION_ASSIGNEES } from "@/lib/recommendationAssignees";
 import { formatMeetingCountdown, getMeetingProgress } from "@/lib/meetingTools";
+import { clearNewMeetingDraft, hasMeetingDraftContent, loadNewMeetingDraft, saveNewMeetingDraft, type NewMeetingDraft } from "@/lib/meetingDraft";
 
 interface AttendeeRow { memberName: string; status: "حاضر" | "معتذر" | "غائب"; }
 interface TopicRow { id?: number; title: string; description: string; editMode?: boolean; isCompleted?: boolean; }
@@ -27,24 +28,27 @@ export default function NewMeeting() {
   const utils = trpc.useUtils();
   const editingMeetingId = Number(id ?? 0);
   const isEditMode = Number.isInteger(editingMeetingId) && editingMeetingId > 0;
+  const [restoredDraft] = useState<NewMeetingDraft | null>(() => isEditMode ? null : loadNewMeetingDraft());
 
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<"عادي" | "طارئ" | "دوري" | "استثنائي">("عادي");
-  const [date, setDate] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [secretary, setSecretary] = useState("");
-  const [attendees, setAttendees] = useState<AttendeeRow[]>([{ memberName: "", status: "حاضر" }]);
-  const [topics, setTopics] = useState<TopicRow[]>([{ title: "", description: "" }]);
-  const [recommendations, setRecommendations] = useState<RecRow[]>([]);
-  const [ideas, setIdeas] = useState<IdeaRow[]>([]);
-  const [activeTopicIndex, setActiveTopicIndex] = useState(0);
-  const [topicDurationMinutes, setTopicDurationMinutes] = useState(10);
-  const [remainingSeconds, setRemainingSeconds] = useState(10 * 60);
+  const [title, setTitle] = useState(() => restoredDraft?.title ?? "");
+  const [type, setType] = useState<"عادي" | "طارئ" | "دوري" | "استثنائي">(() => restoredDraft?.type ?? "عادي");
+  const [date, setDate] = useState(() => restoredDraft?.date ?? "");
+  const [startTime, setStartTime] = useState(() => restoredDraft?.startTime ?? "");
+  const [endTime, setEndTime] = useState(() => restoredDraft?.endTime ?? "");
+  const [secretary, setSecretary] = useState(() => restoredDraft?.secretary ?? "");
+  const [attendees, setAttendees] = useState<AttendeeRow[]>(() => restoredDraft?.attendees ?? [{ memberName: "", status: "حاضر" }]);
+  const [topics, setTopics] = useState<TopicRow[]>(() => restoredDraft?.topics ?? [{ title: "", description: "" }]);
+  const [recommendations, setRecommendations] = useState<RecRow[]>(() => restoredDraft?.recommendations ?? []);
+  const [ideas, setIdeas] = useState<IdeaRow[]>(() => restoredDraft?.ideas ?? []);
+  const [activeTopicIndex, setActiveTopicIndex] = useState(() => restoredDraft?.activeTopicIndex ?? 0);
+  const [topicDurationMinutes, setTopicDurationMinutes] = useState(() => restoredDraft?.topicDurationMinutes ?? 10);
+  const [remainingSeconds, setRemainingSeconds] = useState(() => restoredDraft?.remainingSeconds ?? 10 * 60);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [hasTimerExceeded, setHasTimerExceeded] = useState(false);
-  const [isSoundAlertEnabled, setIsSoundAlertEnabled] = useState(true);
+  const [isSoundAlertEnabled, setIsSoundAlertEnabled] = useState(() => restoredDraft?.isSoundAlertEnabled ?? true);
   const [loadedMeetingId, setLoadedMeetingId] = useState<number | null>(null);
+  const [isDraftSaved, setIsDraftSaved] = useState(Boolean(restoredDraft));
+  const hasStartedDraftRef = useRef(Boolean(restoredDraft));
   const audioContextRef = useRef<AudioContext | null>(null);
 
   const { data: membersList } = trpc.members.list.useQuery();
@@ -74,6 +78,40 @@ export default function NewMeeting() {
     setRecommendations(savedRecommendations.map((recommendation) => ({ id: recommendation.id, title: recommendation.title, description: recommendation.description ?? "", assignee: recommendation.assignee ?? "", assigneeIsOther: Boolean(recommendation.assignee && !RECOMMENDATION_ASSIGNEES.includes(recommendation.assignee as typeof RECOMMENDATION_ASSIGNEES[number])), dueDate: recommendation.dueDate ? new Date(recommendation.dueDate).toISOString().slice(0, 10) : "" })));
     setLoadedMeetingId(editingMeetingId);
   }, [editingMeetingId, existingMeetingData, isEditMode, loadedMeetingId]);
+
+  const draft = useMemo<Omit<NewMeetingDraft, "savedAt">>(() => ({
+    title, type, date, startTime, endTime, secretary, attendees,
+    topics: topics.map(({ title: topicTitle, description, isCompleted }) => ({ title: topicTitle, description, isCompleted })),
+    recommendations, ideas, activeTopicIndex, topicDurationMinutes, remainingSeconds, isSoundAlertEnabled,
+  }), [activeTopicIndex, attendees, date, endTime, ideas, isSoundAlertEnabled, recommendations, remainingSeconds, secretary, startTime, title, topicDurationMinutes, topics, type]);
+
+  useEffect(() => {
+    if (isEditMode) return;
+    if (hasMeetingDraftContent(draft)) hasStartedDraftRef.current = true;
+    if (!hasStartedDraftRef.current) return;
+    saveNewMeetingDraft({ ...draft, savedAt: new Date().toISOString() });
+    setIsDraftSaved(true);
+  }, [draft, isEditMode]);
+
+  useEffect(() => {
+    if (isEditMode || !hasStartedDraftRef.current) return;
+    const persistBeforeExit = () => saveNewMeetingDraft({ ...draft, savedAt: new Date().toISOString() });
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      persistBeforeExit();
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("pagehide", persistBeforeExit);
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      window.removeEventListener("pagehide", persistBeforeExit);
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+    };
+  }, [draft, isEditMode]);
+
+  useEffect(() => {
+    if (!isEditMode && restoredDraft) toast.info("تمت استعادة مسودة الاجتماع المحفوظة تلقائياً");
+  }, [isEditMode, restoredDraft]);
 
   const activeTopicTitle = topics[activeTopicIndex]?.title.trim() || `المحور ${activeTopicIndex + 1}`;
 
@@ -200,12 +238,20 @@ export default function NewMeeting() {
       if (isEditMode) await utils.meetings.byId.invalidate({ id: meetingId });
       await utils.dashboard.stats.invalidate();
       await utils.ideas.list.invalidate();
+      if (!isEditMode) clearNewMeetingDraft();
       toast.success(isEditMode ? "تم حفظ تعديلات الاجتماع" : "تم إنشاء الاجتماع بنجاح");
       navigate(`/meetings/${meetingId}`);
     } catch (err) { toast.error("حدث خطأ أثناء الحفظ"); }
   };
 
   const isLoading = createMeeting.isPending || updateMeeting.isPending || saveAttendance.isPending || createAgenda.isPending || updateAgenda.isPending || deleteAgenda.isPending || createRec.isPending || updateRec.isPending || deleteRec.isPending || createIdea.isPending;
+
+  const cancelDraft = () => {
+    if (isEditMode) { navigate(`/meetings/${editingMeetingId}`); return; }
+    if (!window.confirm("سيتم حذف مسودة الاجتماع المحفوظة. هل تريد الإلغاء؟")) return;
+    clearNewMeetingDraft();
+    navigate("/meetings");
+  };
 
   const resetTimer = (duration = topicDurationMinutes) => {
     const validDuration = Math.min(120, Math.max(1, duration || 1));
@@ -280,7 +326,7 @@ export default function NewMeeting() {
       <div className="max-w-6xl mx-auto space-y-6 animate-fade-in-up">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center"><BookOpen size={20} className="text-primary" /></div>
-          <div><h1 className="text-2xl font-bold">{isEditMode ? "تعديل الاجتماع" : "اجتماع جديد"}</h1><p className="text-muted-foreground text-sm">{isEditMode ? "عدّل بيانات الاجتماع ومحاوره وحضوره وتوصياته" : "أدخل بيانات الاجتماع"}</p></div>
+          <div><h1 className="text-2xl font-bold">{isEditMode ? "تعديل الاجتماع" : "اجتماع جديد"}</h1><p className="text-muted-foreground text-sm">{isEditMode ? "عدّل بيانات الاجتماع ومحاوره وحضوره وتوصياته" : isDraftSaved ? "مسودتك محفوظة تلقائياً على هذا الجهاز" : "أدخل بيانات الاجتماع — سيُحفظ ما تكتبه تلقائياً"}</p></div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
@@ -470,7 +516,7 @@ export default function NewMeeting() {
 
         {/* Submit */}
         <div className="flex gap-3 justify-end pb-8">
-          <Button variant="outline" onClick={() => navigate(isEditMode ? `/meetings/${editingMeetingId}` : "/meetings")}>إلغاء</Button>
+          <Button variant="outline" onClick={cancelDraft}>{isEditMode ? "إلغاء" : "إلغاء المسودة"}</Button>
           <Button onClick={handleSubmit} disabled={isLoading} className="gap-2">
             <Save size={16} />{isLoading ? "جاري الحفظ..." : isEditMode ? "حفظ تعديلات الاجتماع" : "حفظ الاجتماع"}
           </Button>
