@@ -1,0 +1,485 @@
+<!-- رموز SVG المشتركة (الأيقونات) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.3 8.3 0 0 1 9.4 4a8.3 8.3 0 1 0 10.6 10.6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20 4 3.5 11.2l6.6 2.3L12.4 20Z" fill="currentColor" transform="scale(-1,1) translate(-24,0)"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.1 6.1l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  </defs>
+</svg>
+
+<div class="bg-glow" aria-hidden="true"></div>
+<canvas id="globeCanvas" aria-hidden="true"></canvas>
+
+<!-- 5.1 شاشة الافتتاح -->
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-mark">
+    <span class="emb intro-logo"></span>
+    <span class="intro-name">جمعية تحفيظ القرآن الكريم بالنماص</span>
+  </div>
+</div>
+
+<!-- 5.2 الهيدر -->
+<header class="hdr" id="hdr">
+  <div class="wrap hdr-in">
+    <a class="brand" href="#top" data-to="#top" aria-label="جمعية تحفيظ القرآن الكريم بالنماص - أعلى الصفحة">
+      <span class="brand-logo" role="img" aria-label="شعار جمعية تحفيظ القرآن الكريم بالنماص"></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="أقسام الصفحة">
+      <a href="#about" data-to="#about">من نحن</a>
+      <a href="#program" data-to="#program">التعليم</a>
+      <a href="#projects" data-to="#projects">المسارات</a>
+      <a href="#impact" data-to="#impact">الأثر</a>
+      <a href="#achievements" data-to="#achievements">المنجزات</a>
+      <a href="#support" data-to="#support" class="nav-cta">ادعمنا</a>
+    </nav>
+    <div class="hdr-act">
+      <button class="theme-btn" id="themeBtn" type="button" aria-label="تبديل الوضع الليلي والنهاري">
+        <svg class="ic-sun"><use href="#i-sun"/></svg>
+        <svg class="ic-moon"><use href="#i-moon"/></svg>
+      </button>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 5.3 الواجهة الرئيسية -->
+<section class="hero" id="top">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow hero-in"><span class="pulse"></span>جمعية تحفيظ القرآن الكريم بالنماص · ترخيص رقم 3368</p>
+      <h1 class="hero-title" id="heroTitle">
+        <span class="line">نعلّم كتاب الله</span>
+        <span class="line">ونبني <em>أجيالاً متقنة</em></span>
+      </h1>
+      <p class="lead hero-in">جمعية خيرية تأسست عام 1420هـ، تهدف إلى تعليم وتحفيظ كتاب الله لجميع أفراد محافظة النماص، لبناء أجيال متقنة وعاملة بالقرآن الكريم.</p>
+      <div class="hero-cta hero-in">
+        <a class="btn btn-primary" href="#support" data-to="#support">كن شريكاً في الأثر <svg><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-ghost" href="#about" data-to="#about">اكتشف القصة</a>
+      </div>
+    </div>
+
+    <aside class="hero-panel" id="heroPanel" aria-label="مؤشرات سريعة">
+      <div class="hp-card">
+        <div class="hp-head">
+          <span class="hp-title">مؤشرات سريعة</span>
+          <span class="live"><i></i>عام 2025م</span>
+        </div>
+        <div class="hp-big">
+          <span class="num" dir="ltr" data-to="1874">1,874</span>
+          <span class="hp-big-l">مستفيداً من الطلاب والدارسات</span>
+        </div>
+        <svg class="hp-chart" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="hpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B88D31" stop-opacity=".35"/><stop offset="1" stop-color="#B88D31" stop-opacity="0"/></linearGradient>
+          </defs>
+          <path class="hp-area" d="M0 70 C30 66 45 60 70 58 S115 50 140 44 S190 40 215 28 S265 16 300 8 V80 H0Z" fill="url(#hpFill)"/>
+          <path class="hp-line" d="M0 70 C30 66 45 60 70 58 S115 50 140 44 S190 40 215 28 S265 16 300 8" fill="none" stroke="#B88D31" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <div class="hp-grid">
+          <div class="hp-stat"><b dir="ltr">125</b><span>حلقة قرآنية</span></div>
+          <div class="hp-stat"><b dir="ltr">135</b><span>معلماً ومشرفاً</span></div>
+          <div class="hp-stat"><b dir="ltr">18</b><span>ختمة للقرآن الكريم</span></div>
+          <div class="hp-stat"><b dir="ltr">92<small>%</small></b><span>في تقييم الحوكمة</span></div>
+        </div>
+        <div class="hp-foot">أوجه الحفظ: 60,391.75 · أوجه المراجعة: 136,432.75</div>
+      </div>
+    </aside>
+  </div>
+  <a class="scroll-hint" href="#about" data-to="#about" aria-label="انزل للأسفل"><span></span></a>
+</section>
+
+<!-- 5.4 من نحن -->
+<section class="sec about" id="about">
+  <div class="wrap about-grid">
+    <div class="about-copy">
+      <span class="kicker rv">من نحن</span>
+      <h2 class="rv">منارة ضياء تتحدث بلغة الأرقام</h2>
+      <p class="sub rv">يُعطى فيها كل حافظ لكتاب الله قيمة تليق بعظيم رسالته؛ نسعى إلى نشر العلم النافع وتخريج حفّاظ لكتاب الله يعملون به في حياتهم ويكونون قدوة في مجتمعهم.</p>
+      <div class="vm">
+        <article class="card vm-card rv">
+          <span class="vm-ic"><svg><use href="#i-eye"/></svg></span>
+          <h3>رسالة الجهة</h3>
+          <p>نشر تعليم القرآن الكريم وتحفيظه وإتقانه، وإعداد بيئة تعليمية محفزة، وتنمية الكفاءات التعليمية والإدارية لتحقيق أثر مجتمعي مستدام.</p>
+        </article>
+        <article class="card vm-card rv">
+          <span class="vm-ic"><svg><use href="#i-target"/></svg></span>
+          <h3>الأثر المجتمعي</h3>
+          <p>تعزيز ارتباط المجتمع بكتاب الله، ورفع مستوى الإتقان في التلاوة والحفظ، وتوسيع فرص التعليم القرآني حضورياً وعن بُعد.</p>
+        </article>
+      </div>
+      <ul class="values">
+        <li class="rv">الإتقان</li><li class="rv">الأمانة</li><li class="rv">المسؤولية</li><li class="rv">الشفافية</li><li class="rv">العمل بروح الفريق</li><li class="rv">التطوير المستمر</li>
+      </ul>
+    </div>
+    <div class="globe-anchor" id="globeAnchor" aria-hidden="true">
+      <span class="emb globe-fallback"></span>
+    </div>
+  </div>
+</section>
+
+<!-- 5.5 البرنامج الرئيسي -->
+<section class="sec program" id="program">
+  <div class="wrap program-in">
+    <span class="kicker rv">التعليم والتحفيظ</span>
+    <div class="prog-mark rv">
+      <svg class="prog-logo" id="progLogo" viewBox="0 0 160 160" aria-hidden="true">
+        <path class="pl-bubble" d="M80 18c36 0 62 23 62 54s-26 54-62 54c-8 0-16-1-23-4l-25 14 6-25C26 101 18 87 18 72c0-31 26-54 62-54Z" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/>
+        <circle class="pl-globe" cx="80" cy="72" r="30" fill="none" stroke="#B88D31" stroke-width="4"/>
+        <ellipse class="pl-mer" cx="80" cy="72" rx="13" ry="30" fill="none" stroke="#B88D31" stroke-width="3"/>
+        <path class="pl-eq" d="M50 72h60M54 57h52M54 87h52" fill="none" stroke="#B88D31" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="prog-name">
+        <h2>ذِكر</h2>
+        <p>حلقات تحفيظ القرآن الكريم للبنين والبنات</p>
+      </div>
+    </div>
+    <p class="sub center rv">استمرارية البرامج ورفع مؤشرات الحفظ والمراجعة والتصحيح، عبر برامج تعليمية منتظمة حضورياً وعن بُعد، ومنهجية الحفظ والمراجعة التراكمية التي ترفع مستوى الإتقان.</p>
+    <ul class="prog-feats">
+      <li class="rv"><b dir="ltr">125</b><span>حلقة قرآنية</span></li>
+      <li class="rv"><b dir="ltr">1,874</b><span>طالباً ودارسة</span></li>
+      <li class="rv"><b>حضوري + عن بُعد</b><span>50 حضورية و27 عن بُعد للنسائي</span></li>
+    </ul>
+  </div>
+  <div class="marquee" dir="ltr" aria-label="قيمنا ومجالاتنا">
+    <div class="mq-track" id="mqTrack"></div>
+  </div>
+</section>
+
+<!-- 5.6 المسارات -->
+<section class="sec projects" id="projects">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker rv">مساراتنا</span>
+      <h2 class="rv">ثلاثة مسارات، وغايةٌ واحدة</h2>
+      <p class="sub rv">مساران تعليميان للبنين والبنات، وتحوّل رقمي يدعم المتابعة والجودة، والغاية خدمة كتاب الله.</p>
+    </div>
+    <div class="tabs rv" role="tablist" aria-label="المسارات">
+      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="pp0" id="pt0" data-i="0"><i>01</i><span>الشؤون التعليمية (البنين)</span></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="pp1" id="pt1" data-i="1" tabindex="-1"><i>02</i><span>الشؤون التعليمية (النسائي)</span></button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="pp2" id="pt2" data-i="2" tabindex="-1"><i>03</i><span>التحول الرقمي والحوكمة</span></button>
+      <span class="tab-ind" aria-hidden="true"></span>
+    </div>
+
+    <div class="proj-panels rv">
+      <!-- مسار 1 -->
+      <div class="proj-panel is-active" role="tabpanel" id="pp0" aria-labelledby="pt0">
+        <div class="proj-copy">
+          <span class="proj-tag">المسار الأول</span>
+          <h3>الشؤون التعليمية (البنين)</h3>
+          <p>حلقات منتظمة لتحفيظ القرآن الكريم وتجويده، بإشراف 40 معلماً ومشرفاً، ومتابعة دقيقة للحفظ والمراجعة والمرحليات.</p>
+          <ul class="points">
+            <li><svg><use href="#i-check"/></svg>تنفيذ برنامج التجويد النظري لطلاب الحلقات</li>
+            <li><svg><use href="#i-check"/></svg>إقامة مسابقة «ذِكر» لحفظ القرآن الكريم</li>
+            <li><svg><use href="#i-check"/></svg>تأهل طالبين للتصفية الثانية بمنطقة عسير في مسابقة خادم الحرمين الشريفين لحفظ القرآن الكريم</li>
+          </ul>
+          <div class="proj-kpis">
+            <div><b dir="ltr">48</b><span>حلقة</span></div>
+            <div><b dir="ltr">576</b><span>طالباً</span></div>
+            <div><b dir="ltr">70,935</b><span>وجه مراجعة</span></div>
+          </div>
+        </div>
+        <div class="phone sm" aria-hidden="true">
+          <div class="ph-screen">
+            <div class="ph-island"></div>
+            <div class="ph-status" dir="ltr"><span>9:41</span><span class="ph-sig"><i></i><i></i><i></i><i></i><b></b></span></div>
+            <div class="ph-app"><span class="ph-av"><span class="emb"></span></span><div><b>مساعد ذِكر</b><small>متصل الآن</small></div></div>
+            <div class="ph-msgs static">
+              <div class="msg in">السلام عليكم، أتممت اليوم حفظ وجه جديد</div>
+              <div class="msg out">ما شاء الله! سُجّل لك وجه الحفظ في المتابعة</div>
+              <div class="msg in">متى اختبار المرحلية القادمة؟</div>
+              <div class="msg out">بعد إتمام مراجعة الجزء الحالي بإذن الله</div>
+              <div class="msg in">جزاكم الله خيراً</div>
+              <div class="msg out">وإياك، بارك الله في حفظك</div>
+            </div>
+            <div class="ph-input"><span>اكتب رسالتك…</span><i><svg><use href="#i-send"/></svg></i></div>
+          </div>
+        </div>
+      </div>
+      <!-- مسار 2 -->
+      <div class="proj-panel" role="tabpanel" id="pp1" aria-labelledby="pt1" hidden>
+        <div class="proj-copy">
+          <span class="proj-tag">المسار الثاني</span>
+          <h3>الشؤون التعليمية (النسائي)</h3>
+          <p>77 حلقة نسائية: 50 حضورية و27 عن بُعد، تخدم 1,298 دارسة في 8 دور نسائية، بكادر تعليمي وإشرافي من 95 معلمة ومشرفة.</p>
+          <ul class="points">
+            <li><svg><use href="#i-check"/></svg>تنفيذ برامج تعليمية منتظمة في الحفظ والمراجعة والتصحيح حضورياً وعن بُعد</li>
+            <li><svg><use href="#i-check"/></svg>استمرارية برامج تصحيح التلاوة الأسبوعية للمعلمات عن بُعد</li>
+            <li><svg><use href="#i-check"/></svg>إجازة دارسات في متون التجويد ضمن حلقات الإسناد</li>
+          </ul>
+          <div class="proj-kpis">
+            <div><b dir="ltr">1,298</b><span>دارسة</span></div>
+            <div><b dir="ltr">44,573.75</b><span>وجه حفظ</span></div>
+            <div><b dir="ltr">15</b><span>خاتمة</span></div>
+          </div>
+        </div>
+        <div class="phone sm" aria-hidden="true">
+          <div class="ph-screen">
+            <div class="ph-island"></div>
+            <div class="ph-status" dir="ltr"><span>9:41</span><span class="ph-sig"><i></i><i></i><i></i><i></i><b></b></span></div>
+            <div class="lib">
+              <div class="lib-top"><b>المتون</b><span class="lib-search">ابحث عن متن أو حلقة…</span></div>
+              <div class="lib-chips"><span class="on">الكل</span><span>حضوري</span><span>عن بُعد</span><span>الإسناد</span></div>
+              <div class="lib-card"><i class="t1"></i><div><b>تحفة الأطفال</b><small>متن · حلقات الإسناد</small></div></div>
+              <div class="lib-card"><i class="t2"></i><div><b>المقدمة الجزرية</b><small>متن · حلقات الإسناد</small></div></div>
+              <div class="lib-card"><i class="t3"></i><div><b>تصحيح التلاوة</b><small>أسبوعي · عن بُعد</small></div></div>
+              <div class="lib-card"><i class="t1"></i><div><b>المجازات في المتون</b><small>32 مجازة · 2025م</small></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- مسار 3 -->
+      <div class="proj-panel" role="tabpanel" id="pp2" aria-labelledby="pt2" hidden>
+        <div class="proj-copy">
+          <span class="proj-tag">المسار الثالث</span>
+          <h3>التحول الرقمي والتطوير المؤسسي</h3>
+          <p>أنظمة وتراخيص وأرشفة إلكترونية ودعم فني يضمن استمرارية الأعمال ويرفع كفاءة الأداء، مع حوكمة تعزّز جودة العمل المؤسسي.</p>
+          <ul class="points">
+            <li><svg><use href="#i-check"/></svg>تفعيل التحول الإلكتروني لمتابعة الحفظ والمراجعة ومتابعة المجمعات والحلقات</li>
+            <li><svg><use href="#i-check"/></svg>أرشفة المستندات إلكترونياً وتقليل الاعتماد على الورق</li>
+            <li><svg><use href="#i-check"/></svg>تطوير وتحديث اللوائح التنظيمية وفق المستجدات ومتطلبات الحوكمة</li>
+          </ul>
+          <div class="proj-kpis">
+            <div><b dir="ltr">92<small>%</small></b><span>تقييم الحوكمة</span></div>
+            <div><b dir="ltr">98</b><span>اجتماعاً تنفيذياً</span></div>
+            <div><b dir="ltr">144</b><span>ساعة متابعة</span></div>
+          </div>
+        </div>
+        <div class="phone sm" aria-hidden="true">
+          <div class="ph-screen">
+            <div class="ph-island"></div>
+            <div class="ph-status" dir="ltr"><span>9:41</span><span class="ph-sig"><i></i><i></i><i></i><i></i><b></b></span></div>
+            <div class="fol">
+              <div class="fol-head"><b>متابعة الحفظ</b><small>المتابعة الإلكترونية للحلقات</small></div>
+              <div class="fol-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="r-bg"/><circle cx="50" cy="50" r="42" class="r-fg"/></svg><span dir="ltr">92%</span></div>
+              <ul class="fol-steps">
+                <li class="done">الحفظ</li>
+                <li class="done">المراجعة التراكمية</li>
+                <li class="now">التصحيح والتجويد</li>
+                <li>اختبار المرحلية</li>
+              </ul>
+              <div class="fol-next"><small>التقييم</small><b>الحوكمة لعام 2024م · 92%</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5.7 المحادثة التفاعلية -->
+<section class="sec chat-sec" id="chat">
+  <div class="wrap chat-grid">
+    <div class="chat-copy">
+      <span class="kicker rv">التجربة</span>
+      <h2 class="rv">جرّب المحادثة بنفسك</h2>
+      <p class="sub rv">اسأل عن الحلقات والتعليم عن بُعد والمنجزات وطرق الدعم، وستجد الإجابة من واقع التقرير السنوي 2025م.</p>
+      <div class="chat-state rv" id="chatState"><i></i><span>عرض تلقائي: ثلاث محادثات نموذجية</span></div>
+      <div class="scenarios" id="scenarios">
+        <button class="scn rv" type="button" data-s="0"><span>01</span>ما البرامج التي تقدمونها؟</button>
+        <button class="scn rv" type="button" data-s="1"><span>02</span>هل توجد حلقات عن بُعد؟</button>
+        <button class="scn rv" type="button" data-s="2"><span>03</span>كيف أتواصل مع الجمعية؟</button>
+        <button class="scn rv" type="button" data-s="3"><span>04</span>ما أبرز منجزاتكم في 2025م؟</button>
+        <button class="scn rv" type="button" data-s="4"><span>05</span>كيف أدعم الجمعية؟</button>
+      </div>
+      <p class="note rv">الردود مبنية على بيانات التقرير السنوي 2025م</p>
+    </div>
+    <div class="phone lg rv" id="chatPhone">
+      <div class="ph-screen">
+        <div class="ph-island"></div>
+        <div class="ph-status" dir="ltr"><span>9:41</span><span class="ph-sig"><i></i><i></i><i></i><i></i><b></b></span></div>
+        <div class="ph-app"><span class="ph-av"><span class="emb"></span></span><div><b>مساعد ذِكر</b><small id="chatSub">متصل الآن</small></div><span class="ph-lang" id="chatLang">زائر</span></div>
+        <div class="ph-msgs" id="chatMsgs" aria-live="polite"></div>
+        <form class="ph-form" id="chatForm" autocomplete="off">
+          <input id="chatInput" type="text" placeholder="اكتب سؤالك هنا…" aria-label="اكتب سؤالك" maxlength="140">
+          <button type="submit" aria-label="إرسال"><svg><use href="#i-send"/></svg></button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5.8 الأثر على الخريطة -->
+<section class="sec impact" id="impact">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker rv">الأثر العام لعام 2025م</span>
+      <h2 class="rv">من النماص، أثرٌ يتّسع كل عام</h2>
+      <p class="sub rv">استناداً إلى المؤشرات التشغيلية للأقسام التعليمية، حققت الجمعية أثراً مباشراً في خدمة حلقات القرآن الكريم. اختر المسار لترى أثره بالأرقام.</p>
+    </div>
+    <div class="map-tabs rv" id="mapTabs" role="tablist" aria-label="المسارات التعليمية">
+      <button class="mt is-active" data-r="all" role="tab" aria-selected="true">الإجمالي</button>
+      <button class="mt" data-r="boys" role="tab" aria-selected="false">البنين</button>
+      <button class="mt" data-r="girls" role="tab" aria-selected="false">النسائي</button>
+    </div>
+    <div class="kpi-row rv" id="mapKpis">
+      <div class="kpi"><span>الحلقات</span><b dir="ltr" data-k="halaqat">0</b></div>
+      <div class="kpi"><span>المستفيدون</span><b dir="ltr" data-k="ben">0</b></div>
+      <div class="kpi"><span>أوجه الحفظ</span><b dir="ltr" data-k="hifz">0</b></div>
+      <div class="kpi"><span>الكادر التعليمي والإشرافي</span><b dir="ltr" data-k="staff">0</b></div>
+    </div>
+    <div class="map-layout">
+      <div class="map-stage rv" id="mapStage">
+        <div class="map-card" id="mapCard">
+          <svg id="worldMap" viewBox="0 0 1000 616" role="img" aria-label="خريطة موقع الجمعية في محافظة النماص وارتباطاتها"></svg>
+          <div class="map-legend"><span><i class="hq"></i>المقر الرئيسي: محافظة النماص</span><span><i class="ct"></i>شراكات ومشاركات</span></div>
+        </div>
+      </div>
+      <aside class="country-side rv">
+        <div class="c-list" id="cList"></div>
+        <div class="c-detail card" id="cDetail"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 5.9 منجزات العام الماضي -->
+<section class="sec ach" id="achievements">
+  <div class="wrap">
+    <div class="ach-head">
+      <span class="kicker rv">منجزات عام 2025م</span>
+    </div>
+    <div class="ach-top rv">
+      <div class="ach-num xl"><span class="odo" data-v="136.4"></span><em>ألف</em></div>
+      <p>وجه مراجعة للقرآن الكريم (بنين + نسائي)</p>
+    </div>
+    <div class="ach-row m">
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="60.4"></span><em>ألف</em></div><p>وجه حفظ</p></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="38.5"></span><em>ألف</em></div><p>وجه تصحيح (النسائي)</p></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="33"></span><em>ألف</em></div><p>وصول إجمالي للمحتوى المنشور</p></div>
+    </div>
+    <div class="ach-row k">
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="19"></span><em>ألف</em></div><p>متابع على حسابات الجمعية</p></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="1,874"></span><em>مستفيداً</em></div><p>من الطلاب والدارسات</p></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="1,007"></span><em>مرحلية</em></div><p>مجتازة (122 بنين · 885 نسائي)</p></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="300"></span><em>منشور</em></div><p>إعلامي عبر منصات التواصل</p></div>
+    </div>
+    <div class="ach-row s">
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="125"></span><em>حلقة</em></div></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="18"></span><em>ختمة</em></div></div>
+      <div class="stat rv"><div class="ach-num"><span class="odo" data-v="135"></span><em>معلماً ومشرفاً</em></div></div>
+      <div class="stat rv pct"><div class="ach-num"><span class="odo" data-v="92"></span><em>%</em></div><p>في تقييم الحوكمة</p><div class="bar"><i data-w="92"></i></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5.10 رحلة المستفيد -->
+<section class="sec journey" id="journey">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker rv">رحلة المستفيد</span>
+      <h2 class="rv">من أول حلقة، إلى ختمةٍ وإجازة</h2>
+    </div>
+    <div class="tl" id="timeline">
+      <div class="tl-line" aria-hidden="true"><i id="tlFill"></i></div>
+      <article class="tl-item"><span class="tl-dot">1</span><div class="tl-card card"><small>الالتحاق</small><h3>حلقة تناسبه</h3><p>يلتحق الطالب أو الدارسة بإحدى حلقاتنا الـ125، حضورياً أو عن بُعد.</p></div></article>
+      <article class="tl-item"><span class="tl-dot">2</span><div class="tl-card card"><small>الحفظ</small><h3>برامج منتظمة</h3><p>برامج تعليمية منتظمة في الحفظ بإشراف 135 معلماً ومعلمة ومشرفاً.</p></div></article>
+      <article class="tl-item"><span class="tl-dot">3</span><div class="tl-card card"><small>المراجعة</small><h3>مراجعة تراكمية</h3><p>تطبيق منهجية الحفظ والمراجعة التراكمية بما يسهم في رفع مستوى الإتقان.</p></div></article>
+      <article class="tl-item"><span class="tl-dot">4</span><div class="tl-card card"><small>الإتقان</small><h3>تجويد وتصحيح</h3><p>برنامج التجويد النظري، وبرامج تصحيح التلاوة الأسبوعية.</p></div></article>
+      <article class="tl-item"><span class="tl-dot">5</span><div class="tl-card card"><small>القياس</small><h3>مرحليات ومستويات</h3><p>نماذج اختبارات للمرحليات والمستويات ترفع جودة القياس وتوثّق التقدّم.</p></div></article>
+      <article class="tl-item"><span class="tl-dot">6</span><div class="tl-card card"><small>الأثر</small><h3>ختمة وإجازة</h3><p>18 ختمة في عام 2025م، وإجازة دارسات في متون التجويد ضمن حلقات الإسناد.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- 5.11 حاسبة الدعم -->
+<section class="sec calc" id="calc">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker rv">حاسبة الدعم</span>
+      <h2 class="rv">اعرف أثر دعمك قبل أن تبدأ</h2>
+      <p class="sub rv">اختر مبلغاً أو مدة، وشاهد الأثر المتوقع فوراً.</p>
+    </div>
+    <div class="calc-box card rv">
+      <div class="calc-ctrl">
+        <div class="seg" role="tablist" aria-label="طريقة الحساب">
+          <button class="is-active" data-m="amount" role="tab" aria-selected="true">حسب المبلغ</button>
+          <button data-m="months" role="tab" aria-selected="false">حسب المدة</button>
+          <span class="seg-ind" aria-hidden="true"></span>
+        </div>
+        <div class="calc-pane" data-p="amount">
+          <label class="calc-lbl" for="amtRange">مبلغ الدعم</label>
+          <div class="calc-val"><b dir="ltr" id="amtVal">100,000</b><span>ريال</span></div>
+          <input type="range" id="amtRange" min="5000" max="1000000" step="5000" value="100000" aria-label="مبلغ الدعم بالريال">
+          <div class="chips" id="amtChips">
+            <button data-v="25000">25 ألف</button><button data-v="50000">50 ألف</button><button data-v="100000" class="on">100 ألف</button><button data-v="250000">250 ألف</button><button data-v="500000">500 ألف</button>
+          </div>
+        </div>
+        <div class="calc-pane" data-p="months" hidden>
+          <label class="calc-lbl" for="monRange">مدة تشغيل الحلقات</label>
+          <div class="calc-val"><b dir="ltr" id="monVal">6</b><span id="monUnit">أشهر</span></div>
+          <input type="range" id="monRange" min="1" max="24" step="1" value="6" aria-label="مدة الدعم بالأشهر">
+          <div class="chips" id="monChips">
+            <button data-v="1">شهر</button><button data-v="3">3 أشهر</button><button data-v="6" class="on">6 أشهر</button><button data-v="12">سنة</button><button data-v="24">سنتان</button>
+          </div>
+          <p class="calc-eq">تكلفة التشغيل الشهرية: <b dir="ltr" id="monCost">45,000</b> ريال <span class="ex">مثال</span></p>
+        </div>
+      </div>
+      <div class="calc-res">
+        <div class="res main"><span>طالب ودارسة نخدمهم</span><b dir="ltr" data-r="ben">0</b></div>
+        <div class="res"><span>وجه حفظ ومراجعة</span><b dir="ltr" data-r="conv">0</b></div>
+        <div class="res"><span>ساعة تعليمية</span><b dir="ltr" data-r="hours">0</b></div>
+        <div class="res"><span>حلقة لمدة شهر</span><b dir="ltr" data-r="items">0</b></div>
+        <p class="calc-note">التكاليف مبدئية وتُعدَّل لاحقاً <span class="ex">مثال</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5.12 دعوة الدعم -->
+<section class="sec support" id="support">
+  <div class="wrap">
+    <div class="cta-box rv">
+      <div class="cta-copy">
+        <span class="kicker">طريقة الدعم</span>
+        <h2>كن شريكاً في خدمة كتاب الله</h2>
+        <p>ندعو أهل الخير والمؤسسات والشركاء إلى استمرار الدعم والمساندة لتعظيم الأثر وخدمة كتاب الله، عبر حسابات الجمعية الرسمية.</p>
+        <div class="cta-btns">
+          <a class="btn btn-primary" href="mailto:Thekr.qu@gmail.com">تواصل للشراكة <svg><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-light" href="tel:+966556400101">اتصل بنا</a>
+        </div>
+      </div>
+      <ul class="ways">
+        <li><b>مصرف الراجحي</b><span dir="ltr">SA11 8000 0193 6080 1009 7779</span></li>
+        <li><b>بنك الرياض</b><span dir="ltr">SA51 2000 0005 2300 1459 9940</span></li>
+        <li><b>البنك الأهلي</b><span dir="ltr">SA26 1000 0042 7499 0400 0101</span></li>
+        <li><b>بنك البلاد</b><span dir="ltr">SA40 1500 0999 1321 6969 0001</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ftr">
+  <div class="wrap ftr-grid">
+    <div class="ftr-brand">
+      <a class="brand" href="#top" data-to="#top"><span class="brand-logo" role="img" aria-label="شعار جمعية تحفيظ القرآن الكريم بالنماص"></span></a>
+      <p>جمعية تحفيظ القرآن الكريم بالنماص · ترخيص رقم 3368</p>
+    </div>
+    <nav class="ftr-links" aria-label="روابط">
+      <a href="#about" data-to="#about">من نحن</a>
+      <a href="#program" data-to="#program">التعليم</a>
+      <a href="#projects" data-to="#projects">المسارات</a>
+      <a href="#impact" data-to="#impact">الأثر</a>
+      <a href="#calc" data-to="#calc">حاسبة الدعم</a>
+    </nav>
+    <ul class="ftr-contact">
+      <li><svg><use href="#i-mail"/></svg><a href="mailto:Thekr.qu@gmail.com" dir="ltr">Thekr.qu@gmail.com</a></li>
+      <li><svg><use href="#i-phone"/></svg><a href="tel:+966556400101" dir="ltr">0556400101</a></li>
+      <li><svg><use href="#i-pin"/></svg><span>محافظة النماص، منطقة عسير</span></li>
+      <li><svg><use href="#i-target"/></svg><span dir="ltr">@qn_org_sa</span></li>
+    </ul>
+  </div>
+  <div class="wrap ftr-end">
+    <p class="ftr-quote">نسأل الله القبول والتوفيق،<br><span>لمواصلة خدمة كتابه الكريم.</span></p>
+    <small>© 2026 جمعية تحفيظ القرآن الكريم بالنماص. جميع الحقوق محفوظة.</small>
+  </div>
+</footer>
